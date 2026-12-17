@@ -1,16 +1,20 @@
 <script lang="ts">
 	import favicon from '#lib/assets/favicon.svg';
 	import { authClient } from '#lib/auth-client.ts';
+	import { unsubscribeCurrentDevice } from '#lib/client/push-manager.ts';
+	import NotificationPopover from '#lib/components/notifications/NotificationPopover.svelte';
 	import TaskInspectorDrawer from '#lib/components/tasks/TaskInspectorDrawer.svelte';
 	import ToastStack from '#lib/components/tasks/ToastStack.svelte';
 	import { ClockStore } from '#lib/stores/clock.svelte.ts';
 	import { setFocusFlowContext } from '#lib/stores/context.ts';
+	import { NotificationsStore } from '#lib/stores/notifications.svelte.ts';
 	import { PreferencesStore } from '#lib/stores/preferences.svelte.ts';
 	import { TasksStore } from '#lib/stores/tasks.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
+		Bell,
 		Calendar,
 		CalendarDays,
 		LayoutGrid,
@@ -34,14 +38,19 @@
 		clock,
 		prefs: preferences
 	});
+	const notifications = new NotificationsStore({ prefs: preferences, tasks });
 
-	setFocusFlowContext({ clock, preferences, tasks });
+	setFocusFlowContext({ clock, preferences, tasks, notifications });
 
 	$effect(() => {
 		clock.start();
 		preferences.applyThemeToDom();
 		preferences.syncDetectedTimezone();
-		return () => clock.stop();
+		notifications.start();
+		return () => {
+			clock.stop();
+			notifications.stop();
+		};
 	});
 
 	$effect(() => {
@@ -63,9 +72,19 @@
 
 	let signingOut = $state(false);
 
+	function handleToggleTheme() {
+		preferences.toggleTheme();
+		void fetch('/api/preferences', {
+			method: 'PATCH',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ theme: preferences.theme })
+		}).catch(() => undefined);
+	}
+
 	async function handleSignOut() {
 		if (signingOut) return;
 		signingOut = true;
+		await unsubscribeCurrentDevice();
 		await authClient.signOut();
 		await goto(resolve('/login'));
 	}
@@ -73,7 +92,7 @@
 	function handleGlobalKeyDown(e: KeyboardEvent) {
 		if (e.key === 'Escape') {
 			tasks.closeInspector();
-			tasks.notifPopoverOpen = false;
+			notifications.closePopover();
 			return;
 		}
 		const activeEl = document.activeElement;
@@ -211,31 +230,65 @@
 					{monthActiveCount}
 				</span>
 			</a>
+
+			<a
+				href={resolve('/(app)/settings')}
+				class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors"
+				style="background-color: {currentPath === '/settings'
+					? 'var(--accent-soft)'
+					: 'transparent'}; color: {currentPath === '/settings'
+					? 'var(--accent)'
+					: 'var(--text-secondary)'};"
+			>
+				<span class="flex items-center gap-2.5">
+					<Settings class="h-4 w-4" />
+					<span>Settings</span>
+				</span>
+			</a>
 		</nav>
 
 		<!-- Sidebar Footer -->
 		<div class="hairline-t space-y-2.5 p-3.5">
-			<a
-				href={resolve('/(app)/settings')}
+			<button
+				type="button"
+				onclick={() => notifications.openPopover()}
 				class="surface-card block w-full rounded-lg p-2.5 text-left transition-colors hover:border-indigo-500/40"
 			>
 				<div class="mb-1 flex items-center justify-between">
 					<span class="flex items-center gap-1.5 text-[11.5px] font-medium">
-						<span class="h-1.5 w-1.5 rounded-full bg-indigo-500"></span>
-						<span>Alerts &amp; Settings</span>
+						<span
+							class="h-1.5 w-1.5 rounded-full {notifications.pushStatus === 'granted'
+								? 'bg-emerald-500'
+								: notifications.pushStatus === 'denied'
+									? 'bg-rose-500'
+									: 'bg-amber-500'}"
+						></span>
+						<span>
+							{notifications.pushStatus === 'granted'
+								? 'Web Push Active'
+								: notifications.pushStatus === 'denied'
+									? 'Push Blocked'
+									: 'Enable Push'}
+						</span>
 					</span>
-					<Settings class="h-3.5 w-3.5" style="color: var(--text-muted);" />
+					<div class="relative">
+						<Bell class="h-3.5 w-3.5" style="color: var(--text-muted);" />
+						{#if notifications.unreadCount > 0}
+							<span class="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-indigo-500"
+							></span>
+						{/if}
+					</div>
 				</div>
 				<div class="truncate text-[11.5px]" style="color: var(--text-secondary);">
 					{preferences.notificationEmail}
 				</div>
-			</a>
+			</button>
 
 			<div class="flex items-center justify-between px-1">
 				<span class="text-[11.5px]" style="color: var(--text-muted);">Appearance</span>
 				<button
 					type="button"
-					onclick={() => preferences.toggleTheme()}
+					onclick={handleToggleTheme}
 					class="rounded-md p-1.5 transition-colors hover:bg-black/5 dark:hover:bg-white/5"
 					style="color: var(--text-secondary);"
 					title="Toggle Light/Dark Mode"
@@ -297,6 +350,18 @@
 				>
 					<Plus class="h-4 w-4" />
 				</button>
+				<button
+					type="button"
+					onclick={() => notifications.openPopover()}
+					class="relative rounded-lg p-2 hover:bg-black/5 dark:hover:bg-white/5"
+					style="color: var(--text-secondary);"
+					aria-label="Notifications"
+				>
+					<Bell class="h-4 w-4" />
+					{#if notifications.unreadCount > 0}
+						<span class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-indigo-500"></span>
+					{/if}
+				</button>
 				<a
 					href={resolve('/(app)/settings')}
 					class="rounded-lg p-2 hover:bg-black/5 dark:hover:bg-white/5"
@@ -307,7 +372,7 @@
 				</a>
 				<button
 					type="button"
-					onclick={() => preferences.toggleTheme()}
+					onclick={handleToggleTheme}
 					class="rounded-lg p-2 hover:bg-black/5 dark:hover:bg-white/5"
 					style="color: var(--text-secondary);"
 					aria-label="Toggle Theme"
@@ -411,4 +476,5 @@
 </nav>
 
 <TaskInspectorDrawer />
+<NotificationPopover />
 <ToastStack />

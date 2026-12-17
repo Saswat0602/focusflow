@@ -8,7 +8,7 @@
 	import { resolve } from '$app/paths';
 	import { Bell, ChevronDown, ChevronRight, Mail, Plus, Search } from '@lucide/svelte';
 
-	const { clock, preferences, tasks } = getFocusFlowContext();
+	const { clock, notifications, preferences, tasks } = getFocusFlowContext();
 
 	let completedOpen = $state(false);
 
@@ -80,6 +80,30 @@
 				/
 			</kbd>
 		</div>
+
+		<button
+			type="button"
+			disabled={notifications.testCountdown > 0}
+			onclick={() => notifications.triggerTest5sAlert()}
+			class="surface-card shrink-0 rounded-full px-3 py-1.5 text-[12px] font-medium tabular-nums transition-colors hover:border-indigo-500/50 disabled:opacity-60"
+		>
+			{notifications.testCountdown > 0
+				? `Firing in ${notifications.testCountdown}s...`
+				: 'Test 5s Alert'}
+		</button>
+
+		<button
+			type="button"
+			onclick={() => notifications.openPopover()}
+			class="surface-card relative hidden rounded-lg p-2 transition-colors hover:border-indigo-500/50 md:inline-flex"
+			style="color: var(--text-secondary);"
+			aria-label="Notifications"
+		>
+			<Bell class="h-4 w-4" />
+			{#if notifications.unreadCount > 0}
+				<span class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-indigo-500"></span>
+			{/if}
+		</button>
 	</div>
 </div>
 
