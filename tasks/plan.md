@@ -104,11 +104,11 @@ Build a production-grade, mobile-first and desktop Progressive Web App (**FocusF
 
 ### Phase 3: Cadence-Inspired Responsive App Shell, Views & Live Timers
 
-- [ ] Task 8: Design Tokens, SSR-Safe Context Stores & `(app)` Responsive Shell
-- [ ] Task 9: Task Row with Live Countdown Timer, 4-State Control & Work Stopwatch
-- [ ] Task 10: Quick-Add Bar & Task Inspector Slide-Over Drawer
-- [ ] Task 11: Overview, Today, Week & Month Route Views
-- [ ] Checkpoint 3: UI/UX & Responsive Verification
+- [x] Task 8: Design Tokens, SSR-Safe Context Stores & `(app)` Responsive Shell
+- [x] Task 9: Task Row with Live Countdown Timer, 4-State Control & Work Stopwatch
+- [x] Task 10: Quick-Add Bar & Task Inspector Slide-Over Drawer
+- [x] Task 11: Overview, Today, Week & Month Route Views
+- [x] Checkpoint 3: UI/UX & Responsive Verification
 
 ### Phase 4: Preferences, Service Worker, Web Push & Email Notifications Engine
 

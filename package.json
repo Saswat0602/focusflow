@@ -49,6 +49,7 @@
 	"dependencies": {
 		"@better-auth/mongo-adapter": "^1.7.30",
 		"@date-fns/tz": "^1.5.0",
+		"@lucide/svelte": "^1.93.0",
 		"better-auth": "^1.7.30",
 		"date-fns": "^4.4.0",
 		"mongodb": "^7.10.1",

@@ -60,3 +60,111 @@ body {
 	border: 1px solid var(--border);
 	box-shadow: var(--card-shadow);
 }
+
+.hairline-b {
+	border-bottom: 1px solid var(--border-subtle);
+}
+
+.hairline-t {
+	border-top: 1px solid var(--border-subtle);
+}
+
+.hairline-r {
+	border-right: 1px solid var(--border);
+}
+
+.pb-safe {
+	padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Tactile Circular Checkbox */
+.task-check {
+	width: 19px;
+	height: 19px;
+	border-radius: 9999px;
+	border: 1.75px solid #cbd5e1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);
+	color: transparent;
+}
+
+html.dark .task-check {
+	border-color: #4b5563;
+}
+
+.task-check.prio-urgent {
+	border-color: #ef4444;
+}
+
+.task-check.prio-high {
+	border-color: #f43f5e;
+}
+
+.task-check.prio-medium {
+	border-color: #f59e0b;
+}
+
+.task-check:hover {
+	transform: scale(1.06);
+	background-color: var(--accent-soft);
+}
+
+.task-check.checked {
+	background-color: var(--accent);
+	border-color: var(--accent);
+	color: #ffffff;
+	transform: scale(1);
+}
+
+/* Minimal Toggle Switch */
+.toggle-track {
+	width: 34px;
+	height: 19px;
+	border-radius: 9999px;
+	background-color: #d1d5db;
+	position: relative;
+	transition: background-color 160ms ease;
+	cursor: pointer;
+	display: inline-block;
+	flex-shrink: 0;
+}
+
+html.dark .toggle-track {
+	background-color: #374151;
+}
+
+.toggle-track::after {
+	content: '';
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 15px;
+	height: 15px;
+	border-radius: 9999px;
+	background-color: #ffffff;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+	transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input:checked + .toggle-track {
+	background-color: var(--accent);
+}
+
+input:checked + .toggle-track::after {
+	transform: translateX(15px);
+}
+
+::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+::-webkit-scrollbar-thumb {
+	background: rgba(156, 163, 175, 0.3);
+	border-radius: 9999px;
+}

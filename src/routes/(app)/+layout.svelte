@@ -1,0 +1,414 @@
+<script lang="ts">
+	import favicon from '#lib/assets/favicon.svg';
+	import { authClient } from '#lib/auth-client.ts';
+	import TaskInspectorDrawer from '#lib/components/tasks/TaskInspectorDrawer.svelte';
+	import ToastStack from '#lib/components/tasks/ToastStack.svelte';
+	import { ClockStore } from '#lib/stores/clock.svelte.ts';
+	import { setFocusFlowContext } from '#lib/stores/context.ts';
+	import { PreferencesStore } from '#lib/stores/preferences.svelte.ts';
+	import { TasksStore } from '#lib/stores/tasks.svelte.ts';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import {
+		Calendar,
+		CalendarDays,
+		LayoutGrid,
+		LogOut,
+		Moon,
+		Plus,
+		Settings,
+		Sun
+	} from '@lucide/svelte';
+	import type { LayoutProps } from './$types';
+
+	let { data, children }: LayoutProps = $props();
+
+	const clock = new ClockStore();
+	// svelte-ignore state_referenced_locally
+	const preferences = new PreferencesStore(data.initialPreferences);
+	// svelte-ignore state_referenced_locally
+	const tasks = new TasksStore({
+		initialTasks: data.initialTasks,
+		dbUnavailable: data.dbUnavailable,
+		clock,
+		prefs: preferences
+	});
+
+	setFocusFlowContext({ clock, preferences, tasks });
+
+	$effect(() => {
+		clock.start();
+		preferences.applyThemeToDom();
+		preferences.syncDetectedTimezone();
+		return () => clock.stop();
+	});
+
+	$effect(() => {
+		tasks.replaceAll(data.initialTasks);
+		tasks.dbUnavailable = data.dbUnavailable;
+	});
+
+	const currentPath = $derived(page.url.pathname);
+	const overviewActiveCount = $derived(
+		new Set([
+			...tasks.buckets.today.filter((t) => t.status !== 'completed').map((t) => t.id),
+			...tasks.buckets.week.filter((t) => t.status !== 'completed').map((t) => t.id),
+			...tasks.buckets.month.filter((t) => t.status !== 'completed').map((t) => t.id)
+		]).size
+	);
+	const todayActiveCount = $derived(tasks.buckets.metrics.today.active);
+	const weekActiveCount = $derived(tasks.buckets.metrics.week.active);
+	const monthActiveCount = $derived(tasks.buckets.metrics.month.active);
+
+	let signingOut = $state(false);
+
+	async function handleSignOut() {
+		if (signingOut) return;
+		signingOut = true;
+		await authClient.signOut();
+		await goto(resolve('/login'));
+	}
+
+	function handleGlobalKeyDown(e: KeyboardEvent) {
+		if (e.key === 'Escape') {
+			tasks.closeInspector();
+			tasks.notifPopoverOpen = false;
+			return;
+		}
+		const activeEl = document.activeElement;
+		const tag = activeEl?.tagName;
+		if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+		if (e.key.toLowerCase() === 'n') {
+			e.preventDefault();
+			const defaultHorizon =
+				currentPath === '/week' ? 'week' : currentPath === '/month' ? 'month' : 'today';
+			tasks.openInspector(null, defaultHorizon);
+		} else if (e.key === '/') {
+			e.preventDefault();
+			if (currentPath !== '/') {
+				void goto(resolve('/(app)'));
+			}
+			setTimeout(() => {
+				const el = document.getElementById('focusflow-search');
+				if (el instanceof HTMLInputElement) el.focus();
+			}, 30);
+		} else if (e.key === '1') {
+			void goto(resolve('/(app)'));
+		} else if (e.key === '2') {
+			void goto(resolve('/(app)/today'));
+		} else if (e.key === '3') {
+			void goto(resolve('/(app)/week'));
+		} else if (e.key === '4') {
+			void goto(resolve('/(app)/month'));
+		}
+	}
+</script>
+
+<svelte:window onkeydown={handleGlobalKeyDown} />
+
+<div class="flex min-h-screen">
+	<!-- Desktop Left Sidebar (248px) -->
+	<aside
+		class="hairline-r fixed inset-y-0 left-0 z-30 hidden w-[248px] shrink-0 select-none md:flex md:flex-col"
+		style="background-color: var(--bg-sidebar);"
+	>
+		<div class="flex items-center gap-2.5 px-5 pt-6 pb-4">
+			<img src={favicon} alt="FocusFlow icon" class="h-6 w-6 rounded-[7px] shadow-sm" />
+			<span class="text-[15px] font-semibold tracking-[-0.02em]">FocusFlow</span>
+		</div>
+
+		<div class="px-3.5 pb-4">
+			<button
+				type="button"
+				onclick={() =>
+					tasks.openInspector(
+						null,
+						currentPath === '/week' ? 'week' : currentPath === '/month' ? 'month' : 'today'
+					)}
+				class="flex w-full items-center justify-between rounded-lg bg-indigo-600 px-3 py-2 text-[13px] font-medium text-white shadow-sm transition-colors hover:bg-indigo-500"
+			>
+				<span class="flex items-center gap-2">
+					<Plus class="h-4 w-4" />
+					<span>New Task</span>
+				</span>
+				<kbd class="rounded bg-white/15 px-1.5 py-0.5 text-[10.5px] font-medium text-white/90">
+					N
+				</kbd>
+			</button>
+		</div>
+
+		<nav class="flex-1 space-y-0.5 px-3" aria-label="Primary Navigation">
+			<a
+				href={resolve('/(app)')}
+				class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors"
+				style="background-color: {currentPath === '/'
+					? 'var(--accent-soft)'
+					: 'transparent'}; color: {currentPath === '/'
+					? 'var(--accent)'
+					: 'var(--text-secondary)'};"
+			>
+				<span class="flex items-center gap-2.5">
+					<LayoutGrid class="h-4 w-4" />
+					<span>Overview</span>
+				</span>
+				<span class="text-[11.5px] tabular-nums" style="color: var(--text-muted);">
+					{overviewActiveCount}
+				</span>
+			</a>
+
+			<a
+				href={resolve('/(app)/today')}
+				class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors"
+				style="background-color: {currentPath === '/today'
+					? 'var(--accent-soft)'
+					: 'transparent'}; color: {currentPath === '/today'
+					? 'var(--accent)'
+					: 'var(--text-secondary)'};"
+			>
+				<span class="flex items-center gap-2.5">
+					<Sun class="h-4 w-4" />
+					<span>Today</span>
+				</span>
+				<span class="text-[11.5px] tabular-nums" style="color: var(--text-muted);">
+					{todayActiveCount}
+				</span>
+			</a>
+
+			<a
+				href={resolve('/(app)/week')}
+				class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors"
+				style="background-color: {currentPath === '/week'
+					? 'var(--accent-soft)'
+					: 'transparent'}; color: {currentPath === '/week'
+					? 'var(--accent)'
+					: 'var(--text-secondary)'};"
+			>
+				<span class="flex items-center gap-2.5">
+					<CalendarDays class="h-4 w-4" />
+					<span>This Week</span>
+				</span>
+				<span class="text-[11.5px] tabular-nums" style="color: var(--text-muted);">
+					{weekActiveCount}
+				</span>
+			</a>
+
+			<a
+				href={resolve('/(app)/month')}
+				class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors"
+				style="background-color: {currentPath === '/month'
+					? 'var(--accent-soft)'
+					: 'transparent'}; color: {currentPath === '/month'
+					? 'var(--accent)'
+					: 'var(--text-secondary)'};"
+			>
+				<span class="flex items-center gap-2.5">
+					<Calendar class="h-4 w-4" />
+					<span>This Month</span>
+				</span>
+				<span class="text-[11.5px] tabular-nums" style="color: var(--text-muted);">
+					{monthActiveCount}
+				</span>
+			</a>
+		</nav>
+
+		<!-- Sidebar Footer -->
+		<div class="hairline-t space-y-2.5 p-3.5">
+			<a
+				href={resolve('/(app)/settings')}
+				class="surface-card block w-full rounded-lg p-2.5 text-left transition-colors hover:border-indigo-500/40"
+			>
+				<div class="mb-1 flex items-center justify-between">
+					<span class="flex items-center gap-1.5 text-[11.5px] font-medium">
+						<span class="h-1.5 w-1.5 rounded-full bg-indigo-500"></span>
+						<span>Alerts &amp; Settings</span>
+					</span>
+					<Settings class="h-3.5 w-3.5" style="color: var(--text-muted);" />
+				</div>
+				<div class="truncate text-[11.5px]" style="color: var(--text-secondary);">
+					{preferences.notificationEmail}
+				</div>
+			</a>
+
+			<div class="flex items-center justify-between px-1">
+				<span class="text-[11.5px]" style="color: var(--text-muted);">Appearance</span>
+				<button
+					type="button"
+					onclick={() => preferences.toggleTheme()}
+					class="rounded-md p-1.5 transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+					style="color: var(--text-secondary);"
+					title="Toggle Light/Dark Mode"
+					aria-label="Toggle Light/Dark Mode"
+				>
+					{#if preferences.theme === 'dark'}
+						<Sun class="h-4 w-4" />
+					{:else}
+						<Moon class="h-4 w-4" />
+					{/if}
+				</button>
+			</div>
+
+			<div class="hairline-t flex items-center justify-between pt-2">
+				<div class="flex min-w-0 items-center gap-2">
+					{#if data.user.image}
+						<img src={data.user.image} alt="" class="h-6 w-6 shrink-0 rounded-full object-cover" />
+					{/if}
+					<span class="truncate text-[12px] font-medium" style="color: var(--text-secondary);">
+						{data.user.name}
+					</span>
+				</div>
+				<button
+					type="button"
+					onclick={handleSignOut}
+					disabled={signingOut}
+					class="rounded-md p-1.5 transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+					style="color: var(--text-muted);"
+					title="Sign out"
+					aria-label="Sign out"
+				>
+					<LogOut class="h-3.5 w-3.5" />
+				</button>
+			</div>
+		</div>
+	</aside>
+
+	<!-- Main Workspace -->
+	<div class="flex min-h-screen flex-1 flex-col pb-20 md:ml-[248px] md:pb-0">
+		<!-- Mobile Sticky Top Bar -->
+		<header
+			class="hairline-b sticky top-0 z-20 flex items-center justify-between px-4 py-3 backdrop-blur-md md:hidden"
+			style="background-color: color-mix(in srgb, var(--bg-canvas) 88%, transparent);"
+		>
+			<a href={resolve('/(app)')} class="flex items-center gap-2">
+				<img src={favicon} alt="FocusFlow icon" class="h-5 w-5 rounded-[6px]" />
+				<span class="text-[14.5px] font-semibold tracking-[-0.02em]">FocusFlow</span>
+			</a>
+			<div class="flex items-center gap-1">
+				<button
+					type="button"
+					onclick={() =>
+						tasks.openInspector(
+							null,
+							currentPath === '/week' ? 'week' : currentPath === '/month' ? 'month' : 'today'
+						)}
+					class="rounded-lg p-2 text-indigo-500 hover:bg-indigo-500/10"
+					aria-label="New Task"
+				>
+					<Plus class="h-4 w-4" />
+				</button>
+				<a
+					href={resolve('/(app)/settings')}
+					class="rounded-lg p-2 hover:bg-black/5 dark:hover:bg-white/5"
+					style="color: var(--text-secondary);"
+					aria-label="Settings"
+				>
+					<Settings class="h-4 w-4" />
+				</a>
+				<button
+					type="button"
+					onclick={() => preferences.toggleTheme()}
+					class="rounded-lg p-2 hover:bg-black/5 dark:hover:bg-white/5"
+					style="color: var(--text-secondary);"
+					aria-label="Toggle Theme"
+				>
+					{#if preferences.theme === 'dark'}
+						<Sun class="h-4 w-4" />
+					{:else}
+						<Moon class="h-4 w-4" />
+					{/if}
+				</button>
+			</div>
+		</header>
+
+		{#if tasks.dbUnavailable}
+			<div class="mx-auto mt-4 w-full max-w-[1120px] px-4 sm:px-6 md:px-8">
+				<div
+					class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-[12.5px] text-amber-400"
+				>
+					Database connection could not be reached. Ensure MongoDB Atlas Network Access allows this
+					IP.
+				</div>
+			</div>
+		{/if}
+
+		{#if tasks.conflict}
+			<div class="mx-auto mt-4 w-full max-w-[1120px] px-4 sm:px-6 md:px-8">
+				<div
+					class="surface-card flex flex-wrap items-center justify-between gap-3 rounded-xl border-amber-500/40 px-4 py-3"
+				>
+					<div class="text-[12.5px]">
+						<strong class="font-semibold">Sync Conflict:</strong>
+						<span style="color: var(--text-secondary);">
+							"{tasks.conflict.serverTask.title}" was updated on another device.
+						</span>
+					</div>
+					<div class="flex items-center gap-2">
+						<button
+							type="button"
+							onclick={() => tasks.resolveConflictAcceptServer()}
+							class="rounded-lg px-3 py-1.5 text-[12px] font-medium"
+							style="background-color: var(--bg-subtle);"
+						>
+							Use Server
+						</button>
+						<button
+							type="button"
+							onclick={() => tasks.resolveConflictKeepMine()}
+							class="rounded-lg bg-indigo-600 px-3 py-1.5 text-[12px] font-medium text-white hover:bg-indigo-500"
+						>
+							Keep Mine
+						</button>
+					</div>
+				</div>
+			</div>
+		{/if}
+
+		<main class="mx-auto w-full max-w-[1120px] flex-1 px-4 py-6 sm:px-6 md:px-8 md:py-7">
+			{@render children()}
+		</main>
+	</div>
+</div>
+
+<!-- Mobile Fixed Bottom Tab Bar -->
+<nav
+	class="hairline-t pb-safe fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-4 backdrop-blur-md md:hidden"
+	style="background-color: color-mix(in srgb, var(--bg-canvas) 94%, transparent);"
+	aria-label="Mobile Navigation"
+>
+	<a
+		href={resolve('/(app)')}
+		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
+		style="color: {currentPath === '/' ? 'var(--accent)' : 'var(--text-muted)'};"
+	>
+		<LayoutGrid class="h-[18px] w-[18px]" />
+		<span>Overview</span>
+	</a>
+	<a
+		href={resolve('/(app)/today')}
+		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
+		style="color: {currentPath === '/today' ? 'var(--accent)' : 'var(--text-muted)'};"
+	>
+		<Sun class="h-[18px] w-[18px]" />
+		<span>Today</span>
+	</a>
+	<a
+		href={resolve('/(app)/week')}
+		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
+		style="color: {currentPath === '/week' ? 'var(--accent)' : 'var(--text-muted)'};"
+	>
+		<CalendarDays class="h-[18px] w-[18px]" />
+		<span>Week</span>
+	</a>
+	<a
+		href={resolve('/(app)/month')}
+		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
+		style="color: {currentPath === '/month' ? 'var(--accent)' : 'var(--text-muted)'};"
+	>
+		<Calendar class="h-[18px] w-[18px]" />
+		<span>Month</span>
+	</a>
+</nav>
+
+<TaskInspectorDrawer />
+<ToastStack />
