@@ -9,6 +9,7 @@
 	import ToastStack from '#lib/components/tasks/ToastStack.svelte';
 	import { ClockStore } from '#lib/stores/clock.svelte.ts';
 	import { setFocusFlowContext } from '#lib/stores/context.ts';
+	import { PwaInstallStore } from '#lib/stores/install.svelte.ts';
 	import { NotificationsStore } from '#lib/stores/notifications.svelte.ts';
 	import { PreferencesStore } from '#lib/stores/preferences.svelte.ts';
 	import { TasksStore } from '#lib/stores/tasks.svelte.ts';
@@ -42,12 +43,14 @@
 		prefs: preferences
 	});
 	const notifications = new NotificationsStore({ prefs: preferences, tasks });
+	const install = new PwaInstallStore();
 
 	setFocusFlowContext({
 		clock,
 		preferences,
 		tasks,
 		notifications,
+		install,
 		get userName() {
 			return data.user.name;
 		}
@@ -58,10 +61,12 @@
 		preferences.applyThemeToDom();
 		preferences.syncDetectedTimezone();
 		notifications.start();
+		install.start();
 		void tasks.startOfflineSync(data.user.id);
 		return () => {
 			clock.stop();
 			notifications.stop();
+			install.stop();
 			tasks.stopOfflineSync();
 		};
 	});

@@ -5,14 +5,13 @@ import { INSTALL_DISMISS_STORAGE_KEY } from '#lib/client/push-manager.ts';
 import MobileInstallPrompt from './MobileInstallPrompt.svelte';
 
 describe('MobileInstallPrompt.svelte', () => {
-	it('shows mobile install prompt, supports beforeinstallprompt install, and persists dismissal', async () => {
+	it('triggers native install via beforeinstallprompt and hides when accepted', async () => {
 		localStorage.removeItem(INSTALL_DISMISS_STORAGE_KEY);
 		await page.viewport(390, 844);
 
 		await render(MobileInstallPrompt, { props: { forceVisible: true } });
-		await expect
-			.element(page.getByRole('heading', { name: 'Install FocusFlow App' }))
-			.toBeVisible();
+		const heading = page.getByRole('heading', { name: 'Install FocusFlow App' });
+		await expect.element(heading).toBeVisible();
 
 		const promptSpy = vi.fn().mockResolvedValue(undefined);
 		const installEvent = new Event('beforeinstallprompt', { cancelable: true });
@@ -26,11 +25,18 @@ describe('MobileInstallPrompt.svelte', () => {
 		await expect.element(installBtn).toBeVisible();
 		await installBtn.click();
 		expect(promptSpy).toHaveBeenCalledTimes(1);
+		await expect.element(heading).not.toBeInTheDocument();
+	});
 
-		// Verify dismissal persistence on fresh render
+	it('persists dismissal timestamp across renders', async () => {
 		localStorage.removeItem(INSTALL_DISMISS_STORAGE_KEY);
+		await page.viewport(390, 844);
+
 		await render(MobileInstallPrompt, { props: { forceVisible: true } });
 		await page.getByRole('button', { name: 'Dismiss install prompt' }).click();
 		expect(localStorage.getItem(INSTALL_DISMISS_STORAGE_KEY)).not.toBeNull();
+		await expect
+			.element(page.getByRole('heading', { name: 'Install FocusFlow App' }))
+			.not.toBeInTheDocument();
 	});
 });

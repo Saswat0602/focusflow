@@ -9,12 +9,12 @@
 	import { getFocusFlowContext } from '#lib/stores/context.ts';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { CheckCircle2, LogOut, Mail, RefreshCw, Trash2 } from '@lucide/svelte';
+	import { CheckCircle2, Download, LogOut, Mail, RefreshCw, Trash2 } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	const { notifications, preferences, tasks } = getFocusFlowContext();
+	const { notifications, preferences, tasks, install } = getFocusFlowContext();
 
 	let emailInput = $state('');
 	let pendingEmail = $state<string | null>(null);
@@ -376,10 +376,10 @@
 		</div>
 	</form>
 
-	<!-- Push Devices (Clean Hairline Rows) -->
+	<!-- FocusFlow App & Push Devices (Clean Hairline Rows) -->
 	<SettingSection
-		title="Push Devices"
-		description="Registered browsers authorized to receive background Web Push alerts."
+		title="App & Push Devices"
+		description="Install FocusFlow as a native app and manage browser push alerts."
 	>
 		{#snippet action()}
 			{#if notifications.pushStatus !== 'granted'}
@@ -388,10 +388,55 @@
 					onclick={() => notifications.enablePush()}
 					class="rounded-lg bg-indigo-600 px-3 py-1.5 text-[12px] font-medium text-white hover:bg-indigo-500"
 				>
-					Enable This Device
+					Enable Push Here
 				</button>
 			{/if}
 		{/snippet}
+
+		{#if install}
+			<SettingRow
+				label="Install FocusFlow App"
+				hint="Add to your phone or desktop home screen for instant launch and offline sync."
+			>
+				<div class="flex flex-col items-start gap-2 sm:items-end">
+					{#if install.isStandalone}
+						<span
+							class="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-emerald-500 dark:text-emerald-400"
+						>
+							<CheckCircle2 class="h-3.5 w-3.5" />
+							<span>Installed on this device</span>
+						</span>
+					{:else}
+						<button
+							type="button"
+							disabled={install.installing}
+							onclick={() => void install.promptInstall()}
+							class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-60"
+						>
+							<Download class="h-3.5 w-3.5" />
+							<span>
+								{install.installing
+									? 'Installing...'
+									: install.canNativeInstall
+										? 'Install App'
+										: 'Install FocusFlow'}
+							</span>
+						</button>
+
+						{#if install.manualHintOpen}
+							<p class="text-[11.5px] sm:text-right" style="color: var(--text-muted);">
+								{#if install.isIosSafari}
+									In Safari, tap Share then Add to Home Screen.
+								{:else}
+									In Chrome or Edge, click the Install icon in the address bar or Menu → Install
+									FocusFlow.
+								{/if}
+							</p>
+						{/if}
+					{/if}
+				</div>
+			</SettingRow>
+		{/if}
 
 		{#if notifications.devices.length === 0}
 			<p class="py-4 text-[13px]" style="color: var(--text-muted);">

@@ -115,7 +115,7 @@
 			<select
 				bind:value={selectedHorizon}
 				aria-label="Task scope"
-				class="h-8 cursor-pointer rounded-lg border px-2.5 pr-8 text-[12px] font-medium outline-none focus:border-indigo-500"
+				class="h-9 cursor-pointer rounded-lg border py-1.5 pr-9 pl-2.5 text-[12px] leading-normal font-medium outline-none focus:border-indigo-500"
 				style="background-color: var(--bg-subtle); border-color: var(--border); color: var(--text-secondary);"
 			>
 				{#each TASK_HORIZONS as h (h)}
@@ -127,7 +127,7 @@
 		<select
 			bind:value={priority}
 			aria-label="Task priority"
-			class="h-8 cursor-pointer rounded-lg border px-2.5 pr-8 text-[12px] font-medium capitalize outline-none focus:border-indigo-500"
+			class="h-9 cursor-pointer rounded-lg border py-1.5 pr-9 pl-2.5 text-[12px] leading-normal font-medium capitalize outline-none focus:border-indigo-500"
 			style="background-color: var(--bg-subtle); border-color: var(--border); color: var(--text-secondary);"
 		>
 			{#each TASK_PRIORITIES as p (p)}
@@ -140,7 +140,7 @@
 			bind:value={dueDate}
 			aria-label="Deadline date"
 			title="Deadline date"
-			class="h-8 rounded-lg border px-2.5 text-[12px] tabular-nums outline-none focus:border-indigo-500"
+			class="h-9 rounded-lg border px-2.5 py-1.5 text-[12px] leading-normal tabular-nums outline-none focus:border-indigo-500"
 			style="background-color: var(--bg-subtle); border-color: var(--border); color: var(--text-secondary);"
 		/>
 
@@ -149,7 +149,7 @@
 			bind:value={deadlineTime}
 			aria-label="Deadline time"
 			title="Deadline time"
-			class="h-8 rounded-lg border px-2.5 text-[12px] tabular-nums outline-none focus:border-indigo-500"
+			class="h-9 rounded-lg border px-2.5 py-1.5 text-[12px] leading-normal tabular-nums outline-none focus:border-indigo-500"
 			style="background-color: var(--bg-subtle); border-color: var(--border); color: var(--text-secondary);"
 		/>
 
@@ -158,7 +158,7 @@
 			onclick={() => (webPush = !webPush)}
 			title="Toggle Web Push Notification"
 			aria-pressed={webPush}
-			class="flex h-8 w-8 items-center justify-center rounded-lg border transition-colors {webPush
+			class="flex h-9 w-9 items-center justify-center rounded-lg border transition-colors {webPush
 				? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-500 dark:text-indigo-400'
 				: 'border-transparent'}"
 			style={webPush ? '' : 'color: var(--text-muted); background-color: var(--bg-subtle);'}
@@ -171,7 +171,7 @@
 			onclick={() => (email = !email)}
 			title="Toggle Email Reminder"
 			aria-pressed={email}
-			class="flex h-8 w-8 items-center justify-center rounded-lg border transition-colors {email
+			class="flex h-9 w-9 items-center justify-center rounded-lg border transition-colors {email
 				? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-500 dark:text-indigo-400'
 				: 'border-transparent'}"
 			style={email ? '' : 'color: var(--text-muted); background-color: var(--bg-subtle);'}
@@ -184,7 +184,7 @@
 				type="button"
 				onclick={handleOpenModal}
 				title="Open full modal with description & options"
-				class="inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-[12px] font-medium transition-colors hover:border-indigo-500/50"
+				class="inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-[12px] font-medium transition-colors hover:border-indigo-500/50"
 				style="background-color: var(--bg-subtle); border-color: var(--border); color: var(--text-secondary);"
 			>
 				<SlidersHorizontal class="h-3 w-3" />
@@ -195,7 +195,7 @@
 		<button
 			type="submit"
 			disabled={isSubmitting || !title.trim()}
-			class="h-8 rounded-lg bg-indigo-600 px-3.5 text-[12px] font-medium text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+			class="h-9 rounded-lg bg-indigo-600 px-3.5 text-[12px] font-medium text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
 		>
 			{isSubmitting ? 'Adding...' : 'Add'}
 		</button>
