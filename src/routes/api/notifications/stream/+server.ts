@@ -11,7 +11,7 @@ import {
 const activeStreamsPerUser = new Map<string, number>();
 const MAX_STREAMS_PER_USER = 5;
 
-export const GET: RequestHandler = async ({ locals, request }) => {
+export const GET: RequestHandler = ({ locals, request }) => {
 	if (!locals.user) {
 		return json({ error: 'Unauthorized' }, { status: 401 });
 	}
@@ -82,9 +82,10 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 				safeEnqueue(': keepalive\n\n');
 			}, 25_000);
 
-			// Poll DB intermittently so serverless invocations also deliver cross-instance notifications
-			const pollId = setInterval(async () => {
-				if (closed) return;
+			let polling = false;
+			const pollNewLogs = async () => {
+				if (closed || polling) return;
+				polling = true;
 				try {
 					const db = await getDb();
 					const newer = await db
@@ -99,7 +100,14 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 					}
 				} catch {
 					// Ignore transient DB errors inside poll interval
+				} finally {
+					polling = false;
 				}
+			};
+
+			// Poll DB intermittently so serverless invocations also deliver cross-instance notifications
+			const pollId = setInterval(() => {
+				void pollNewLogs();
 			}, 4000);
 
 			cleanup = () => {

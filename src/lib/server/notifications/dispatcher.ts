@@ -200,7 +200,7 @@ export async function dispatchDueReminders(
 
 		const prefs = await prefsCol.findOne({ _id: claimed.userId });
 		const timezone = prefs?.timezone || 'UTC';
-		let recipientEmail: string | null = null;
+		let recipientEmail: string | null;
 
 		if (prefs?.notificationEmail && prefs.notificationEmailVerified) {
 			recipientEmail = prefs.notificationEmail;
@@ -289,11 +289,17 @@ export async function dispatchDueReminders(
 
 		const errorSummary = errors.length > 0 ? errors.join(' | ').slice(0, 400) : null;
 
+		const nextTriggerAt =
+			finalStatus === 'pending'
+				? new Date(now.getTime() + 5_000 * claimed.attemptCount)
+				: claimed.triggerAt;
+
 		await remindersCol.updateOne(
 			{ _id: claimed._id },
 			{
 				$set: {
 					status: finalStatus,
+					triggerAt: nextTriggerAt,
 					webPushState: nextWebPushState,
 					emailState: nextEmailState,
 					processingAt: null,

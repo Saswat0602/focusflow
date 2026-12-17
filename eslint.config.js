@@ -37,6 +37,16 @@ export default defineConfig(
 		}
 	},
 	{
+		files: ['src/service-worker/**/*.ts'],
+		languageOptions: {
+			globals: { ...globals.serviceworker },
+			parserOptions: {
+				projectService: false,
+				project: './src/service-worker/tsconfig.json'
+			}
+		}
+	},
+	{
 		// Override or add rule settings here, such as:
 		// 'svelte/button-has-type': 'error'
 		rules: {}

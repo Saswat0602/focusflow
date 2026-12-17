@@ -1,9 +1,14 @@
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
-import { building } from '$app/env';
+import { building, dev } from '$app/env';
 import { getAuth } from '#lib/server/auth/auth.ts';
 import { ensureIndexes } from '#lib/server/db/indexes.ts';
 import { withSecurityHeaders } from '#lib/server/http/security-headers.ts';
+import { dispatchDueReminders } from '#lib/server/notifications/dispatcher.ts';
+
+declare global {
+	var __focusflowDevTicker: ReturnType<typeof setInterval> | undefined;
+}
 
 export const init: ServerInit = async () => {
 	if (building) return;
@@ -12,6 +17,12 @@ export const init: ServerInit = async () => {
 	} catch (err) {
 		const message = err instanceof Error ? err.message : 'Unknown DB startup error';
 		console.warn(`[FocusFlow] Deferred index initialization (${message})`);
+	}
+
+	if (dev && !globalThis.__focusflowDevTicker) {
+		globalThis.__focusflowDevTicker = setInterval(() => {
+			void dispatchDueReminders().catch(() => undefined);
+		}, 5000);
 	}
 };
 
@@ -24,6 +35,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.session = null;
 
 	const pathname = event.url.pathname;
+	if (pathname === '/offline') {
+		const res = await resolve(event);
+		return withSecurityHeaders(res);
+	}
+
 	const isApiRoute = pathname.startsWith('/api/');
 	const isAuthRoute = pathname === '/api/auth' || pathname.startsWith('/api/auth/');
 	const isCronRoute = pathname === '/api/cron' || pathname.startsWith('/api/cron/');

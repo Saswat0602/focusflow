@@ -1,0 +1,44 @@
+{
+	"name": "FocusFlow",
+	"short_name": "FocusFlow",
+	"description": "Minimalist task tracker, deadline countdowns, active timers, and synced Web Push + email reminders.",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"orientation": "any",
+	"background_color": "#0B0C0F",
+	"theme_color": "#4F46E5",
+	"icons": [
+		{
+			"src": "/icons/icon-192.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "/icons/icon-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "/icons/icon-maskable-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "maskable"
+		}
+	],
+	"shortcuts": [
+		{
+			"name": "Today's Tasks",
+			"short_name": "Today",
+			"url": "/today"
+		},
+		{
+			"name": "This Week",
+			"short_name": "Week",
+			"url": "/week"
+		}
+	]
+}
+

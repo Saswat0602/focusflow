@@ -1,4 +1,4 @@
-import webpush from 'web-push';
+import { sendNotification, setVapidDetails } from 'web-push';
 import type { Db } from 'mongodb';
 import { getServerEnv } from '#lib/server/config/env.ts';
 import {
@@ -22,7 +22,7 @@ function ensureVapidConfigured(): boolean {
 	}
 	if (!vapidConfigured) {
 		const subject = env.VAPID_SUBJECT || `mailto:${env.EMAIL_USER}`;
-		webpush.setVapidDetails(subject, env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
+		setVapidDetails(subject, env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
 		vapidConfigured = true;
 	}
 	return true;
@@ -75,7 +75,7 @@ export async function sendWebPushToUser(
 	const sendFn: PushSenderFn =
 		deps.sender ??
 		(async (sub, body) => {
-			await webpush.sendNotification(
+			await sendNotification(
 				{
 					endpoint: sub.endpoint,
 					keys: sub.keys

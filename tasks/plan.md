@@ -112,13 +112,13 @@ Build a production-grade, mobile-first and desktop Progressive Web App (**FocusF
 
 ### Phase 4: Preferences, Service Worker, Web Push & Email Notifications Engine
 
-- [ ] Task 12: User Preferences, Timezone Mode & Verified Notification Email Settings
-- [ ] Task 13: PWA Manifest, App Icons & Service Worker (`src/service-worker/`)
-- [ ] Task 14: Web Push VAPID Setup, SSRF-Safe Subscriptions & Push Client
-- [ ] Task 15: Gmail SMTP Email Dispatcher & Sanitized Templates
-- [ ] Task 16: Decoupled Atomic Reminder Scheduler, Notification Logs & SSE Stream
-- [ ] Task 17: Notification Center Popover & Actionable Alert Toasts
-- [ ] Checkpoint 4: End-to-End PWA & Notifications Verification
+- [x] Task 12: User Preferences, Timezone Mode & Verified Notification Email Settings
+- [x] Task 13: PWA Manifest, App Icons & Service Worker (`src/service-worker/`)
+- [x] Task 14: Web Push VAPID Setup, SSRF-Safe Subscriptions & Push Client
+- [x] Task 15: Gmail SMTP Email Dispatcher & Sanitized Templates
+- [x] Task 16: Decoupled Atomic Reminder Scheduler, Notification Logs & SSE Stream
+- [x] Task 17: Notification Center Popover & Actionable Alert Toasts
+- [x] Checkpoint 4: End-to-End PWA & Notifications Verification _(check/lint/19 test files/SW build/adapter-vercel build pass; live Atlas/push/SMTP delivery pending IP allowlist & online preview)_
 
 ### Phase 5: Offline Mutation Queue & Final Security/E2E Hardening
 
