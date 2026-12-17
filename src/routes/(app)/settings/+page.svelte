@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount, untrack } from 'svelte';
 	import { authClient } from '#lib/auth-client.ts';
 	import { wipeAllFocusFlowIdb } from '#lib/client/offline-queue.ts';
 	import { unsubscribeCurrentDevice } from '#lib/client/push-manager.ts';
@@ -46,20 +47,26 @@
 	});
 
 	$effect(() => {
-		if (data.prefs) {
-			preferences.hydrate(data.prefs);
-			pendingEmail = data.prefs.pendingEmail;
-		}
-		emailInput = preferences.notificationEmail;
-		timezoneMode = preferences.timezoneMode;
-		timezoneInput = preferences.timezone;
-		soundEnabled = preferences.soundEnabled;
-		defaultOffset =
-			preferences.defaultReminderOffsetMinutes === null
-				? 'none'
-				: String(preferences.defaultReminderOffsetMinutes);
-		defaultWebPush = preferences.defaultChannels.webPush;
-		defaultEmail = preferences.defaultChannels.email;
+		const serverPrefs = data.prefs;
+		untrack(() => {
+			if (serverPrefs) {
+				preferences.hydrate(serverPrefs);
+				pendingEmail = serverPrefs.pendingEmail;
+			}
+			emailInput = preferences.notificationEmail;
+			timezoneMode = preferences.timezoneMode;
+			timezoneInput = preferences.timezone;
+			soundEnabled = preferences.soundEnabled;
+			defaultOffset =
+				preferences.defaultReminderOffsetMinutes === null
+					? 'none'
+					: String(preferences.defaultReminderOffsetMinutes);
+			defaultWebPush = preferences.defaultChannels.webPush;
+			defaultEmail = preferences.defaultChannels.email;
+		});
+	});
+
+	onMount(() => {
 		void loadSessions();
 	});
 

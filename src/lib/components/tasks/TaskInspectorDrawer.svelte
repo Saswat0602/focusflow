@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import {
 		TASK_HORIZONS,
 		TASK_PRIORITIES,
@@ -51,61 +52,63 @@
 	$effect(() => {
 		if (!isOpen) return;
 		const t = inspected;
-		if (t) {
-			title = t.title;
-			description = t.description;
-			status = t.status;
-			priority = t.priority;
-			horizon = t.horizon;
-			const sched = isoToLocalParts(t.scheduledAt, preferences.timezone);
-			scheduledDate = sched.date;
-			scheduledTime = sched.time;
-			const dead = isoToLocalParts(t.deadlineAt, preferences.timezone);
-			deadlineDate = dead.date;
-			deadlineTime = dead.time;
-			estimatedMinutes = t.estimatedMinutes ? String(t.estimatedMinutes) : '';
-			repeat = t.repeat;
-			webPush = t.channels.webPush;
-			email = t.channels.email;
+		untrack(() => {
+			if (t) {
+				title = t.title;
+				description = t.description;
+				status = t.status;
+				priority = t.priority;
+				horizon = t.horizon;
+				const sched = isoToLocalParts(t.scheduledAt, preferences.timezone);
+				scheduledDate = sched.date;
+				scheduledTime = sched.time;
+				const dead = isoToLocalParts(t.deadlineAt, preferences.timezone);
+				deadlineDate = dead.date;
+				deadlineTime = dead.time;
+				estimatedMinutes = t.estimatedMinutes ? String(t.estimatedMinutes) : '';
+				repeat = t.repeat;
+				webPush = t.channels.webPush;
+				email = t.channels.email;
 
-			const activeRem = t.reminders.find((r) => r.status !== 'cancelled') ?? t.reminders[0];
-			if (!activeRem) {
-				reminderMode = 'none';
-				customReminderDate = dead.date;
-				customReminderTime = dead.time;
-			} else if (
-				activeRem.offsetMinutes !== null &&
-				['0', '15', '30', '60'].includes(String(activeRem.offsetMinutes))
-			) {
-				reminderMode = String(activeRem.offsetMinutes) as '0' | '15' | '30' | '60';
-				customReminderDate = dead.date;
-				customReminderTime = dead.time;
+				const activeRem = t.reminders.find((r) => r.status !== 'cancelled') ?? t.reminders[0];
+				if (!activeRem) {
+					reminderMode = 'none';
+					customReminderDate = dead.date;
+					customReminderTime = dead.time;
+				} else if (
+					activeRem.offsetMinutes !== null &&
+					['0', '15', '30', '60'].includes(String(activeRem.offsetMinutes))
+				) {
+					reminderMode = String(activeRem.offsetMinutes) as '0' | '15' | '30' | '60';
+					customReminderDate = dead.date;
+					customReminderTime = dead.time;
+				} else {
+					reminderMode = 'custom';
+					const remParts = isoToLocalParts(activeRem.triggerAt, preferences.timezone);
+					customReminderDate = remParts.date;
+					customReminderTime = remParts.time;
+				}
 			} else {
-				reminderMode = 'custom';
-				const remParts = isoToLocalParts(activeRem.triggerAt, preferences.timezone);
-				customReminderDate = remParts.date;
-				customReminderTime = remParts.time;
+				const todayStr =
+					tasks.inspectorDefaultDate || formatLocalDateKey(Date.now(), preferences.timezone);
+				title = tasks.inspectorDefaultTitle || '';
+				description = '';
+				status = 'not_started';
+				priority = 'medium';
+				horizon = tasks.inspectorDefaultHorizon;
+				scheduledDate = '';
+				scheduledTime = '';
+				deadlineDate = todayStr;
+				deadlineTime = '';
+				estimatedMinutes = '';
+				repeat = 'none';
+				reminderMode = '15';
+				customReminderDate = todayStr;
+				customReminderTime = '';
+				webPush = preferences.defaultChannels.webPush;
+				email = preferences.defaultChannels.email;
 			}
-		} else {
-			const todayStr =
-				tasks.inspectorDefaultDate || formatLocalDateKey(Date.now(), preferences.timezone);
-			title = tasks.inspectorDefaultTitle || '';
-			description = '';
-			status = 'not_started';
-			priority = 'medium';
-			horizon = tasks.inspectorDefaultHorizon;
-			scheduledDate = '';
-			scheduledTime = '';
-			deadlineDate = todayStr;
-			deadlineTime = '';
-			estimatedMinutes = '';
-			repeat = 'none';
-			reminderMode = '15';
-			customReminderDate = todayStr;
-			customReminderTime = '';
-			webPush = preferences.defaultChannels.webPush;
-			email = preferences.defaultChannels.email;
-		}
+		});
 	});
 
 	function buildRemindersPayload(deadlineAt: string | null): ReminderInput[] {

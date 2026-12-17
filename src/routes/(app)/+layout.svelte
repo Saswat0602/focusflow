@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount, untrack } from 'svelte';
 	import favicon from '#lib/assets/favicon.svg';
 	import { authClient } from '#lib/auth-client.ts';
 	import { wipeAllFocusFlowIdb } from '#lib/client/offline-queue.ts';
@@ -56,9 +57,8 @@
 		}
 	});
 
-	$effect(() => {
+	onMount(() => {
 		clock.start();
-		preferences.applyThemeToDom();
 		preferences.syncDetectedTimezone();
 		notifications.start();
 		install.start();
@@ -72,7 +72,15 @@
 	});
 
 	$effect(() => {
-		void tasks.applyServerTasks(data.initialTasks, data.dbUnavailable);
+		preferences.applyThemeToDom();
+	});
+
+	$effect(() => {
+		const nextTasks = data.initialTasks;
+		const nextDbUnavailable = data.dbUnavailable;
+		untrack(() => {
+			void tasks.applyServerTasks(nextTasks, nextDbUnavailable);
+		});
 	});
 
 	const currentPath = $derived(page.url.pathname);

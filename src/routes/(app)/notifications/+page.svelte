@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import PageHeader from '#lib/components/layout/PageHeader.svelte';
 	import { formatZonedDateTime } from '#lib/domain/local-datetime.ts';
 	import { getFocusFlowContext } from '#lib/stores/context.ts';
@@ -9,7 +10,7 @@
 
 	let filter = $state<'all' | 'push' | 'email' | 'failed'>('all');
 
-	$effect(() => {
+	onMount(() => {
 		void notifications.markAllRead();
 	});
 
