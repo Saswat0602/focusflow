@@ -7,7 +7,8 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	<title>FocusFlow</title>
+	<link rel="icon" type="image/svg+xml" href={favicon} />
 </svelte:head>
 
 {@render children()}

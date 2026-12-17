@@ -1,0 +1,53 @@
+import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
+import { svelteKitHandler } from 'better-auth/svelte-kit';
+import { building } from '$app/env';
+import { getAuth } from '#lib/server/auth/auth.ts';
+import { ensureIndexes } from '#lib/server/db/indexes.ts';
+import { withSecurityHeaders } from '#lib/server/http/security-headers.ts';
+
+export const init: ServerInit = async () => {
+	if (building) return;
+	try {
+		await ensureIndexes();
+	} catch (err) {
+		const message = err instanceof Error ? err.message : 'Unknown DB startup error';
+		console.warn(`[FocusFlow] Deferred index initialization (${message})`);
+	}
+};
+
+export const handle: Handle = async ({ event, resolve }) => {
+	if (building) {
+		return resolve(event);
+	}
+
+	event.locals.user = null;
+	event.locals.session = null;
+
+	const pathname = event.url.pathname;
+	const isApiRoute = pathname.startsWith('/api/');
+	const isAuthRoute = pathname === '/api/auth' || pathname.startsWith('/api/auth/');
+	const isCronRoute = pathname === '/api/cron' || pathname.startsWith('/api/cron/');
+
+	const auth = await getAuth();
+	const sessionResult = await auth.api.getSession({
+		headers: event.request.headers
+	});
+
+	if (sessionResult) {
+		event.locals.user = sessionResult.user;
+		event.locals.session = sessionResult.session;
+	}
+
+	if (isApiRoute && !isAuthRoute && !isCronRoute && !event.locals.user) {
+		const unauthorized = new Response(JSON.stringify({ error: 'Unauthorized' }), {
+			status: 401,
+			headers: { 'Content-Type': 'application/json' }
+		});
+		return withSecurityHeaders(unauthorized, { noStore: true });
+	}
+
+	const response = await svelteKitHandler({ event, resolve, auth, building });
+	const isPrivate = isApiRoute || Boolean(event.locals.user);
+
+	return withSecurityHeaders(response, { noStore: isPrivate });
+};
