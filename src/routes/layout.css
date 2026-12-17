@@ -41,6 +41,9 @@ html.dark {
 html {
 	-webkit-tap-highlight-color: transparent;
 	overflow-x: clip;
+	background-color: var(--bg-canvas);
+	color: var(--text-primary);
+	min-height: 100%;
 }
 
 @media (min-width: 768px) {
@@ -59,6 +62,8 @@ body {
 	font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
 	background-color: var(--bg-canvas);
 	color: var(--text-primary);
+	min-height: 100dvh;
+	overscroll-behavior-y: none;
 	overflow-x: hidden;
 }
 
@@ -88,8 +93,12 @@ body {
 	border-top: 1px solid var(--border-subtle);
 }
 
+.pt-safe {
+	padding-top: env(safe-area-inset-top, 0px);
+}
+
 .pb-safe {
-	padding-bottom: env(safe-area-inset-bottom, 0px);
+	padding-bottom: max(0.35rem, env(safe-area-inset-bottom, 0px));
 }
 
 /* Tactile Circular Checkbox */

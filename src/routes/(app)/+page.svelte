@@ -111,16 +111,21 @@
 	{/snippet}
 </PageHeader>
 
-<!-- 3-Column Progress Strip (Synced with Single Bucket Truth) -->
-<div class="mb-5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+<!-- 3-Column Compact Progress Strip (Synced with Single Bucket Truth) -->
+<div class="mb-4 grid grid-cols-3 gap-2 sm:mb-5 sm:gap-3.5">
 	<a
 		href={resolve('/(app)/today')}
-		class="surface-card min-w-0 rounded-xl p-4 text-left transition-colors hover:border-indigo-500/40"
+		class="surface-card min-w-0 rounded-xl p-2.5 text-left transition-colors hover:border-indigo-500/40 sm:p-4"
 	>
-		<div class="mb-2.5 flex items-center justify-between">
-			<span class="text-[12.5px] font-medium" style="color: var(--text-secondary);">Today</span>
-			<span class="text-[13px] font-semibold tabular-nums">
-				{tasks.buckets.metrics.today.completed} / {tasks.buckets.metrics.today.total}
+		<div class="mb-1.5 flex items-center justify-between gap-1 sm:mb-2.5">
+			<span
+				class="truncate text-[11.5px] font-medium sm:text-[12.5px]"
+				style="color: var(--text-secondary);"
+			>
+				Today
+			</span>
+			<span class="shrink-0 text-[11.5px] font-semibold tabular-nums sm:text-[13px]">
+				{tasks.buckets.metrics.today.completed}/{tasks.buckets.metrics.today.total}
 			</span>
 		</div>
 		<div
@@ -139,12 +144,17 @@
 
 	<a
 		href={resolve('/(app)/week')}
-		class="surface-card min-w-0 rounded-xl p-4 text-left transition-colors hover:border-indigo-500/40"
+		class="surface-card min-w-0 rounded-xl p-2.5 text-left transition-colors hover:border-indigo-500/40 sm:p-4"
 	>
-		<div class="mb-2.5 flex items-center justify-between">
-			<span class="text-[12.5px] font-medium" style="color: var(--text-secondary);">This Week</span>
-			<span class="text-[13px] font-semibold tabular-nums">
-				{tasks.buckets.metrics.week.completed} / {tasks.buckets.metrics.week.total}
+		<div class="mb-1.5 flex items-center justify-between gap-1 sm:mb-2.5">
+			<span
+				class="truncate text-[11.5px] font-medium sm:text-[12.5px]"
+				style="color: var(--text-secondary);"
+			>
+				<span class="hidden sm:inline">This </span>Week
+			</span>
+			<span class="shrink-0 text-[11.5px] font-semibold tabular-nums sm:text-[13px]">
+				{tasks.buckets.metrics.week.completed}/{tasks.buckets.metrics.week.total}
 			</span>
 		</div>
 		<div
@@ -163,14 +173,17 @@
 
 	<a
 		href={resolve('/(app)/month')}
-		class="surface-card min-w-0 rounded-xl p-4 text-left transition-colors hover:border-indigo-500/40"
+		class="surface-card min-w-0 rounded-xl p-2.5 text-left transition-colors hover:border-indigo-500/40 sm:p-4"
 	>
-		<div class="mb-2.5 flex items-center justify-between">
-			<span class="text-[12.5px] font-medium" style="color: var(--text-secondary);">
-				This Month
+		<div class="mb-1.5 flex items-center justify-between gap-1 sm:mb-2.5">
+			<span
+				class="truncate text-[11.5px] font-medium sm:text-[12.5px]"
+				style="color: var(--text-secondary);"
+			>
+				<span class="hidden sm:inline">This </span>Month
 			</span>
-			<span class="text-[13px] font-semibold tabular-nums">
-				{tasks.buckets.metrics.month.completed} / {tasks.buckets.metrics.month.total}
+			<span class="shrink-0 text-[11.5px] font-semibold tabular-nums sm:text-[13px]">
+				{tasks.buckets.metrics.month.completed}/{tasks.buckets.metrics.month.total}
 			</span>
 		</div>
 		<div

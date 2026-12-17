@@ -153,7 +153,7 @@
 
 <svelte:window onkeydown={handleGlobalKeyDown} />
 
-<div class="flex min-h-screen w-full overflow-x-clip">
+<div class="flex min-h-dvh w-full overflow-x-clip">
 	<!-- Desktop Left Sidebar (248px) -->
 	<aside
 		class="hairline-r fixed inset-y-0 left-0 z-30 hidden w-[248px] shrink-0 select-none md:flex md:flex-col"
@@ -374,15 +374,15 @@
 	</aside>
 
 	<!-- Main Workspace -->
-	<div class="flex min-h-screen min-w-0 flex-1 flex-col pb-20 md:ml-[248px] md:pb-0">
+	<div class="flex min-h-dvh min-w-0 flex-1 flex-col pb-24 md:ml-[248px] md:pb-0">
 		<!-- Mobile Sticky Top Bar -->
 		<header
-			class="hairline-b sticky top-0 z-20 flex items-center justify-between px-4 py-3 backdrop-blur-md md:hidden"
-			style="background-color: color-mix(in srgb, var(--bg-canvas) 88%, transparent);"
+			class="hairline-b pt-safe sticky top-0 z-20 flex min-h-[60px] items-center justify-between px-4 py-2.5 backdrop-blur-md md:hidden"
+			style="background-color: color-mix(in srgb, var(--bg-canvas) 92%, transparent);"
 		>
-			<a href={resolve('/(app)')} class="flex items-center gap-2">
-				<img src={favicon} alt="FocusFlow icon" class="h-5 w-5 rounded-[6px]" />
-				<span class="text-[14.5px] font-semibold tracking-[-0.02em]">FocusFlow</span>
+			<a href={resolve('/(app)')} class="flex items-center gap-2.5">
+				<img src={favicon} alt="FocusFlow icon" class="h-7 w-7 rounded-[8px] shadow-sm" />
+				<span class="text-[16px] font-semibold tracking-[-0.02em]">FocusFlow</span>
 			</a>
 			<div class="flex items-center gap-1">
 				<button
@@ -392,41 +392,41 @@
 							null,
 							currentPath === '/week' ? 'week' : currentPath === '/month' ? 'month' : 'today'
 						)}
-					class="rounded-lg p-2 text-indigo-500 hover:bg-indigo-500/10"
+					class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-indigo-500 hover:bg-indigo-500/10"
 					aria-label="New Task"
 				>
-					<Plus class="h-4 w-4" />
+					<Plus class="h-5 w-5" />
 				</button>
 				<a
 					href={resolve('/(app)/notifications')}
-					class="relative rounded-lg p-2 hover:bg-black/5 dark:hover:bg-white/5"
+					class="relative inline-flex h-10 w-10 items-center justify-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5"
 					style="color: var(--text-secondary);"
 					aria-label="Notifications"
 				>
-					<Bell class="h-4 w-4" />
+					<Bell class="h-5 w-5" />
 					{#if notifications.unreadCount > 0}
-						<span class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-indigo-500"></span>
+						<span class="absolute top-2 right-2 h-2 w-2 rounded-full bg-indigo-500"></span>
 					{/if}
 				</a>
 				<a
 					href={resolve('/(app)/settings')}
-					class="rounded-lg p-2 hover:bg-black/5 dark:hover:bg-white/5"
+					class="inline-flex h-10 w-10 items-center justify-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5"
 					style="color: var(--text-secondary);"
 					aria-label="Settings"
 				>
-					<Settings class="h-4 w-4" />
+					<Settings class="h-5 w-5" />
 				</a>
 				<button
 					type="button"
 					onclick={handleToggleTheme}
-					class="rounded-lg p-2 hover:bg-black/5 dark:hover:bg-white/5"
+					class="inline-flex h-10 w-10 items-center justify-center rounded-xl hover:bg-black/5 dark:hover:bg-white/5"
 					style="color: var(--text-secondary);"
 					aria-label="Toggle Theme"
 				>
 					{#if preferences.theme === 'dark'}
-						<Sun class="h-4 w-4" />
+						<Sun class="h-5 w-5" />
 					{:else}
-						<Moon class="h-4 w-4" />
+						<Moon class="h-5 w-5" />
 					{/if}
 				</button>
 			</div>
@@ -442,40 +442,40 @@
 
 <!-- Mobile Fixed Bottom Tab Bar (Notifications/Alerts lives in the sticky header) -->
 <nav
-	class="hairline-t pb-safe fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-4 backdrop-blur-md md:hidden"
-	style="background-color: color-mix(in srgb, var(--bg-canvas) 94%, transparent);"
+	class="hairline-t pb-safe fixed inset-x-0 bottom-0 z-30 grid min-h-[64px] grid-cols-4 pt-1.5 backdrop-blur-md md:hidden"
+	style="background-color: color-mix(in srgb, var(--bg-canvas) 95%, transparent);"
 	aria-label="Mobile Navigation"
 >
 	<a
 		href={resolve('/(app)')}
-		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
+		class="flex min-h-[48px] flex-col items-center justify-center gap-1 text-[11.5px] font-medium"
 		style="color: {currentPath === '/' ? 'var(--accent)' : 'var(--text-muted)'};"
 	>
-		<LayoutGrid class="h-[18px] w-[18px]" />
+		<LayoutGrid class="h-5 w-5" />
 		<span>Overview</span>
 	</a>
 	<a
 		href={resolve('/(app)/today')}
-		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
+		class="flex min-h-[48px] flex-col items-center justify-center gap-1 text-[11.5px] font-medium"
 		style="color: {currentPath === '/today' ? 'var(--accent)' : 'var(--text-muted)'};"
 	>
-		<Sun class="h-[18px] w-[18px]" />
+		<Sun class="h-5 w-5" />
 		<span>Today</span>
 	</a>
 	<a
 		href={resolve('/(app)/week')}
-		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
+		class="flex min-h-[48px] flex-col items-center justify-center gap-1 text-[11.5px] font-medium"
 		style="color: {currentPath === '/week' ? 'var(--accent)' : 'var(--text-muted)'};"
 	>
-		<CalendarDays class="h-[18px] w-[18px]" />
+		<CalendarDays class="h-5 w-5" />
 		<span>Week</span>
 	</a>
 	<a
 		href={resolve('/(app)/month')}
-		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
+		class="flex min-h-[48px] flex-col items-center justify-center gap-1 text-[11.5px] font-medium"
 		style="color: {currentPath === '/month' ? 'var(--accent)' : 'var(--text-muted)'};"
 	>
-		<Calendar class="h-[18px] w-[18px]" />
+		<Calendar class="h-5 w-5" />
 		<span>Month</span>
 	</a>
 </nav>

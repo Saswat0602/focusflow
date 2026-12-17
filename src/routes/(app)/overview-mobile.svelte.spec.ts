@@ -49,19 +49,26 @@ describe('Overview +page.svelte mobile responsiveness', () => {
 			const testBtn = Array.from(document.querySelectorAll('button')).find((b) =>
 				b.textContent?.includes('Test 5s Alert')
 			);
+			const metricCards = Array.from(document.querySelectorAll('div.grid-cols-3 > a'));
 			const cards = Array.from(document.querySelectorAll('.surface-card'));
-			if (!testBtn || cards.length === 0) throw new Error('Not mounted');
+			if (!testBtn || metricCards.length !== 3 || cards.length === 0)
+				throw new Error('Not mounted');
 			const maxCardRight = Math.max(...cards.map((c) => c.getBoundingClientRect().right));
+			const metricBottom = Math.max(...metricCards.map((c) => c.getBoundingClientRect().bottom));
+			const metricTop = Math.min(...metricCards.map((c) => c.getBoundingClientRect().top));
 			return {
 				scrollWidth: document.documentElement.scrollWidth,
 				innerWidth: window.innerWidth,
 				testBtnRight: testBtn.getBoundingClientRect().right,
-				maxCardRight
+				maxCardRight,
+				stripHeight: metricBottom - metricTop
 			};
 		});
 
 		expect(bounds.scrollWidth).toBeLessThanOrEqual(bounds.innerWidth);
 		expect(bounds.testBtnRight).toBeLessThanOrEqual(320);
 		expect(bounds.maxCardRight).toBeLessThanOrEqual(320);
+		// Compact 1-row 3-column summary strip instead of 260px+ vertically stacked cards
+		expect(bounds.stripHeight).toBeLessThanOrEqual(80);
 	});
 });
