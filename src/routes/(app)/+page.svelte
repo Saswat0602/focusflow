@@ -54,13 +54,13 @@
 	const handleOpen = (id: string) => tasks.openInspector(id);
 </script>
 
-<PageHeader sectionLabel="Overview">
+<PageHeader>
 	{#snippet subtitle()}
 		<span>{dateHeading}</span>
 	{/snippet}
 
 	{#snippet actions()}
-		<div class="relative min-w-0 flex-1 basis-36 sm:w-56 sm:flex-initial sm:basis-auto">
+		<div class="relative w-full min-w-0 sm:w-56">
 			<Search
 				class="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2"
 				style="color: var(--text-muted);"
@@ -81,21 +81,6 @@
 				/
 			</kbd>
 		</div>
-
-		<button
-			type="button"
-			disabled={notifications.isTesting}
-			onclick={() => notifications.triggerTest5sAlert()}
-			class="surface-card shrink-0 rounded-full px-3 py-1.5 text-[12px] font-medium tabular-nums transition-colors hover:border-indigo-500/50 disabled:opacity-60"
-		>
-			{notifications.testCountdown > 0
-				? `Firing in ${notifications.testCountdown}s...`
-				: notifications.testDispatching
-					? 'Sending...'
-					: notifications.testStarting
-						? 'Preparing...'
-						: 'Test 5s Alert'}
-		</button>
 
 		<a
 			href={resolve('/(app)/notifications')}

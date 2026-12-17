@@ -32,12 +32,10 @@ describe('PageHeader greeting & TaskInspectorDrawer modal', () => {
 		const morningMs = Date.parse('2026-12-17T04:00:00.000Z'); // 09:30 IST
 		const ctx = buildContext(morningMs, 'Saswat Ranjan');
 		await render(PageHeader, {
-			props: { sectionLabel: 'Weekly' },
 			context: new Map([[FOCUSFLOW_CTX_KEY, ctx]])
 		});
 
 		await expect.element(page.getByRole('heading', { name: 'Good morning, Saswat' })).toBeVisible();
-		await expect.element(page.getByText('Weekly')).toBeVisible();
 	});
 
 	it('creates a task with title and description from the modal', async () => {

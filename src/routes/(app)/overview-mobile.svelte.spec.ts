@@ -43,15 +43,14 @@ describe('Overview +page.svelte mobile responsiveness', () => {
 			context: new Map([[FOCUSFLOW_CTX_KEY, ctx]])
 		});
 
-		await expect.element(page.getByRole('button', { name: 'Test 5s Alert' })).toBeVisible();
+		await expect.element(page.getByRole('textbox', { name: 'Search tasks' })).toBeVisible();
+		expect(document.body.textContent).not.toContain('Test 5s Alert');
 
 		const bounds = await vi.waitFor(() => {
-			const testBtn = Array.from(document.querySelectorAll('button')).find((b) =>
-				b.textContent?.includes('Test 5s Alert')
-			);
+			const searchInput = document.querySelector('#focusflow-search');
 			const metricCards = Array.from(document.querySelectorAll('div.grid-cols-3 > a'));
 			const cards = Array.from(document.querySelectorAll('.surface-card'));
-			if (!testBtn || metricCards.length !== 3 || cards.length === 0)
+			if (!searchInput || metricCards.length !== 3 || cards.length === 0)
 				throw new Error('Not mounted');
 			const maxCardRight = Math.max(...cards.map((c) => c.getBoundingClientRect().right));
 			const metricBottom = Math.max(...metricCards.map((c) => c.getBoundingClientRect().bottom));
@@ -59,14 +58,14 @@ describe('Overview +page.svelte mobile responsiveness', () => {
 			return {
 				scrollWidth: document.documentElement.scrollWidth,
 				innerWidth: window.innerWidth,
-				testBtnRight: testBtn.getBoundingClientRect().right,
+				searchRight: searchInput.getBoundingClientRect().right,
 				maxCardRight,
 				stripHeight: metricBottom - metricTop
 			};
 		});
 
 		expect(bounds.scrollWidth).toBeLessThanOrEqual(bounds.innerWidth);
-		expect(bounds.testBtnRight).toBeLessThanOrEqual(320);
+		expect(bounds.searchRight).toBeLessThanOrEqual(320);
 		expect(bounds.maxCardRight).toBeLessThanOrEqual(320);
 		// Compact 1-row 3-column summary strip instead of 260px+ vertically stacked cards
 		expect(bounds.stripHeight).toBeLessThanOrEqual(80);

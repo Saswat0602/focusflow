@@ -57,7 +57,7 @@
 </script>
 
 <div class="mx-auto max-w-3xl space-y-6 pb-8 sm:pb-6">
-	<PageHeader sectionLabel="Notifications">
+	<PageHeader>
 		{#snippet subtitle()}
 			<span>Web Push, Gmail SMTP delivery history, and alert controls.</span>
 		{/snippet}

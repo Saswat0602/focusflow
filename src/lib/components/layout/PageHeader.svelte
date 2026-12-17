@@ -4,12 +4,11 @@
 	import { getFocusFlowContext } from '#lib/stores/context.ts';
 
 	interface Props {
-		sectionLabel: string;
 		subtitle?: Snippet;
 		actions?: Snippet;
 	}
 
-	let { sectionLabel, subtitle, actions }: Props = $props();
+	let { subtitle, actions }: Props = $props();
 
 	const ctx = getFocusFlowContext();
 
@@ -19,17 +18,9 @@
 
 <div class="mb-5 flex flex-col justify-between gap-3 sm:mb-6 sm:flex-row sm:items-center">
 	<div class="min-w-0">
-		<div class="flex flex-wrap items-center gap-2">
-			<h1 class="text-[20px] leading-tight font-semibold tracking-[-0.02em] sm:text-[22px]">
-				{greeting}, {firstName}
-			</h1>
-			<span
-				class="rounded-full px-2.5 py-0.5 text-[11px] font-medium"
-				style="background-color: var(--accent-soft); color: var(--accent);"
-			>
-				{sectionLabel}
-			</span>
-		</div>
+		<h1 class="text-[20px] leading-tight font-semibold tracking-[-0.02em] sm:text-[22px]">
+			{greeting}, {firstName}
+		</h1>
 
 		{#if subtitle}
 			<div class="mt-1.5 text-[12.5px]" style="color: var(--text-secondary);">

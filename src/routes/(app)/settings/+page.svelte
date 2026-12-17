@@ -237,7 +237,7 @@
 </script>
 
 <div class="mx-auto max-w-3xl space-y-8 pb-8 sm:space-y-9 sm:pb-6">
-	<PageHeader sectionLabel="Settings">
+	<PageHeader>
 		{#snippet subtitle()}
 			<span>
 				Verified reminder email, alert defaults, push devices, and Google OAuth sessions.

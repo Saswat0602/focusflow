@@ -88,7 +88,7 @@
 	const handleOpen = (id: string) => tasks.openInspector(id);
 </script>
 
-<PageHeader sectionLabel="This Week">
+<PageHeader>
 	{#snippet subtitle()}
 		<div class="flex flex-wrap items-center gap-1.5">
 			<button
