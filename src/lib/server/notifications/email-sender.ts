@@ -67,11 +67,19 @@ export function buildReminderEmailContent(params: ReminderEmailParams): {
 	html: string;
 } {
 	const cleanTitle = sanitizeHeaderText(params.taskTitle);
-	const subject = `FocusFlow Reminder: ${cleanTitle}`;
+	const isTestAlert = params.taskId === 'test-alert';
+	const subject = isTestAlert
+		? `FocusFlow Test Alert: ${cleanTitle}`
+		: `FocusFlow Reminder: ${cleanTitle}`;
 	const deadlineText = params.deadlineAt
 		? formatZonedDateTime(params.deadlineAt.toISOString(), params.timezone)
-		: 'No deadline set';
-	const taskUrl = `${params.appBaseUrl.replace(/\/$/, '')}/today?task=${encodeURIComponent(params.taskId)}`;
+		: isTestAlert
+			? 'Immediate verification alert'
+			: 'No deadline set';
+	const baseUrl = params.appBaseUrl.replace(/\/$/, '');
+	const taskUrl = isTestAlert
+		? `${baseUrl}/notifications`
+		: `${baseUrl}/today?task=${encodeURIComponent(params.taskId)}`;
 
 	const statusLabel =
 		params.status === 'not_started'

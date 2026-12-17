@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Db } from 'mongodb';
 import { verifyCronBearerToken } from './cron-auth.ts';
-import { dispatchDueReminders } from './dispatcher.ts';
+import { dispatchDueReminders, dispatchTestAlert } from './dispatcher.ts';
 
 describe('cron bearer auth & atomic reminder dispatcher', () => {
 	it('verifies CRON_SECRET timing-safely without throwing on unequal lengths', () => {
@@ -156,5 +156,50 @@ describe('cron bearer auth & atomic reminder dispatcher', () => {
 		expect(sendEmail).toHaveBeenCalledTimes(2);
 		expect(reminders[0]?.status).toBe('sent');
 		expect(reminders[0]?.emailState).toBe('sent');
+	});
+
+	it('dispatches a test alert without creating any task or reminder document', async () => {
+		const insertedLogs: Array<Record<string, unknown>> = [];
+		const fakeDb = {
+			collection(name: string) {
+				if (name === 'user_preferences') {
+					return {
+						findOne: () =>
+							Promise.resolve({
+								_id: 'u1',
+								timezone: 'Asia/Kolkata',
+								notificationEmail: 'saswat@example.com',
+								notificationEmailVerified: true
+							})
+					};
+				}
+				if (name === 'notification_logs') {
+					return {
+						insertOne: (doc: Record<string, unknown>) => {
+							insertedLogs.push(doc);
+							return Promise.resolve({ insertedId: doc._id });
+						}
+					};
+				}
+				throw new Error(`Unexpected write/read on ${name} during test alert`);
+			}
+		} as unknown as Db;
+
+		const sendPush = vi.fn().mockResolvedValue({
+			attempted: 1,
+			delivered: 1,
+			failed: 0,
+			pruned: 0,
+			error: null
+		});
+		const sendEmail = vi.fn().mockResolvedValue({ ok: true, messageId: 'test-msg' });
+
+		const log = await dispatchTestAlert('u1', { db: fakeDb, sendPush, sendEmail });
+		expect(log.taskId).toBe('test-alert');
+		expect(log.webPushStatus).toBe('sent');
+		expect(log.emailStatus).toBe('sent');
+		expect(insertedLogs).toHaveLength(1);
+		expect(sendPush).toHaveBeenCalledTimes(1);
+		expect(sendEmail).toHaveBeenCalledTimes(1);
 	});
 });

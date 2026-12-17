@@ -89,7 +89,7 @@
 		} else {
 			const todayStr =
 				tasks.inspectorDefaultDate || formatLocalDateKey(Date.now(), preferences.timezone);
-			title = '';
+			title = tasks.inspectorDefaultTitle || '';
 			description = '';
 			status = 'not_started';
 			priority = 'medium';
@@ -189,7 +189,7 @@
 
 {#if isOpen}
 	<div
-		class="fixed inset-0 z-50 flex justify-end"
+		class="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="inspector-title"
@@ -197,19 +197,19 @@
 		<button
 			type="button"
 			onclick={() => tasks.closeInspector()}
-			class="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
-			aria-label="Close task inspector"
+			class="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
+			aria-label="Close task modal"
 		></button>
 
 		<form
 			onsubmit={handleSave}
-			class="relative flex h-full w-full max-w-[420px] flex-col border-l shadow-2xl"
+			class="pb-safe relative flex max-h-[92dvh] w-full max-w-[540px] flex-col rounded-t-2xl border shadow-2xl sm:rounded-2xl"
 			style="background-color: var(--bg-card); border-color: var(--border);"
 		>
-			<div class="hairline-b flex items-center justify-between px-5 py-4">
-				<div class="flex items-center gap-2.5">
-					<h2 id="inspector-title" class="text-[14px] font-semibold tracking-[-0.01em]">
-						{inspected ? 'Edit Task' : 'New Task'}
+			<div class="hairline-b flex items-center justify-between px-4 py-3.5 sm:px-5 sm:py-4">
+				<div class="flex flex-wrap items-center gap-2">
+					<h2 id="inspector-title" class="text-[15px] font-semibold tracking-[-0.01em]">
+						{inspected ? 'Edit Task' : 'Create Task'}
 					</h2>
 					{#if previewDeadlineIso}
 						<TaskCountdownBadge deadlineAt={previewDeadlineIso} {status} nowMs={clock.nowMs} />
@@ -220,27 +220,52 @@
 					onclick={() => tasks.closeInspector()}
 					class="rounded-lg p-1.5 transition-colors hover:bg-black/5 dark:hover:bg-white/5"
 					style="color: var(--text-secondary);"
-					aria-label="Close drawer"
+					aria-label="Close modal"
 				>
 					<X class="h-4 w-4" />
 				</button>
 			</div>
 
-			<div class="flex-1 space-y-5 overflow-y-auto px-5 py-5">
-				<div class="space-y-2">
-					<input
-						type="text"
-						required
-						bind:value={title}
-						placeholder="Task title"
-						class="w-full border-none bg-transparent p-0 text-[16px] font-semibold tracking-[-0.015em] outline-none placeholder:text-gray-500 focus:ring-0"
-					/>
-					<textarea
-						rows="3"
-						bind:value={description}
-						placeholder="Add description, notes, links, or checklist context..."
-						class="w-full resize-none border-none bg-transparent p-0 text-[13px] outline-none placeholder:text-gray-500 focus:ring-0"
-						style="color: var(--text-secondary);"></textarea>
+			<div class="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:space-y-5 sm:px-5 sm:py-5">
+				<div class="space-y-3">
+					<div class="space-y-1.5">
+						<label
+							for="insp-title"
+							class="text-[11px] font-medium tracking-wider uppercase"
+							style="color: var(--text-muted);"
+						>
+							Task Title
+						</label>
+						<input
+							id="insp-title"
+							type="text"
+							required
+							maxlength="200"
+							bind:value={title}
+							placeholder="What needs to get done?"
+							class="w-full rounded-lg border px-3 py-2 text-[14px] font-medium outline-none focus:border-indigo-500"
+							style="background-color: var(--bg-subtle); border-color: var(--border);"
+						/>
+					</div>
+
+					<div class="space-y-1.5">
+						<label
+							for="insp-description"
+							class="text-[11px] font-medium tracking-wider uppercase"
+							style="color: var(--text-muted);"
+						>
+							Task Description
+						</label>
+						<textarea
+							id="insp-description"
+							rows="3"
+							maxlength="5000"
+							bind:value={description}
+							placeholder="Add notes, details, steps, or links..."
+							class="w-full resize-y rounded-lg border px-3 py-2 text-[13px] outline-none focus:border-indigo-500"
+							style="background-color: var(--bg-subtle); border-color: var(--border); color: var(--text-secondary);"
+						></textarea>
+					</div>
 				</div>
 
 				<!-- 4-State Status & Active Stopwatch -->
@@ -262,14 +287,15 @@
 						{/if}
 					</div>
 					<div
-						class="grid grid-cols-4 gap-1 rounded-lg p-1"
+						class="grid grid-cols-2 gap-1 rounded-lg p-1 sm:grid-cols-4"
 						style="background-color: var(--bg-subtle);"
 					>
 						{#each TASK_STATUSES as s (s)}
 							<button
 								type="button"
 								onclick={() => (status = s)}
-								class="rounded-md py-1.5 text-[11.5px] font-medium transition-all {status === s
+								class="min-h-[34px] rounded-md py-1.5 text-[11.5px] font-medium transition-all {status ===
+								s
 									? 'surface-card text-indigo-500 dark:text-indigo-400'
 									: ''}"
 								style={status === s ? '' : 'color: var(--text-secondary);'}
@@ -292,7 +318,7 @@
 						class="text-[11px] font-medium tracking-wider uppercase"
 						style="color: var(--text-muted);"
 					>
-						Scope
+						Schedule Scope
 					</span>
 					<div
 						class="grid grid-cols-3 gap-1 rounded-lg p-1"
@@ -302,7 +328,8 @@
 							<button
 								type="button"
 								onclick={() => (horizon = h)}
-								class="rounded-md py-1.5 text-[12px] font-medium transition-all {horizon === h
+								class="min-h-[34px] rounded-md py-1.5 text-[12px] font-medium transition-all {horizon ===
+								h
 									? 'surface-card text-indigo-500 dark:text-indigo-400'
 									: ''}"
 								style={horizon === h ? '' : 'color: var(--text-secondary);'}
@@ -322,14 +349,14 @@
 						Priority
 					</span>
 					<div
-						class="grid grid-cols-4 gap-1 rounded-lg p-1"
+						class="grid grid-cols-2 gap-1 rounded-lg p-1 sm:grid-cols-4"
 						style="background-color: var(--bg-subtle);"
 					>
 						{#each TASK_PRIORITIES as p (p)}
 							<button
 								type="button"
 								onclick={() => (priority = p)}
-								class="rounded-md py-1.5 text-[12px] font-medium capitalize transition-all {priority ===
+								class="min-h-[34px] rounded-md py-1.5 text-[12px] font-medium capitalize transition-all {priority ===
 								p
 									? 'surface-card text-indigo-500 dark:text-indigo-400'
 									: ''}"
@@ -342,40 +369,7 @@
 				</div>
 
 				<!-- Scheduled Start & Deadline -->
-				<div class="grid grid-cols-2 gap-3">
-					<div class="space-y-1">
-						<label
-							for="insp-sched-date"
-							class="text-[11px] font-medium tracking-wider uppercase"
-							style="color: var(--text-muted);"
-						>
-							Scheduled Date
-						</label>
-						<input
-							id="insp-sched-date"
-							type="date"
-							bind:value={scheduledDate}
-							class="w-full rounded-lg border px-2.5 py-2 text-[12.5px] tabular-nums outline-none focus:border-indigo-500"
-							style="background-color: var(--bg-subtle); border-color: var(--border);"
-						/>
-					</div>
-					<div class="space-y-1">
-						<label
-							for="insp-sched-time"
-							class="text-[11px] font-medium tracking-wider uppercase"
-							style="color: var(--text-muted);"
-						>
-							Start Time
-						</label>
-						<input
-							id="insp-sched-time"
-							type="time"
-							bind:value={scheduledTime}
-							class="w-full rounded-lg border px-2.5 py-2 text-[12.5px] tabular-nums outline-none focus:border-indigo-500"
-							style="background-color: var(--bg-subtle); border-color: var(--border);"
-						/>
-					</div>
-
+				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 					<div class="space-y-1">
 						<label
 							for="insp-dead-date"
@@ -388,7 +382,7 @@
 							id="insp-dead-date"
 							type="date"
 							bind:value={deadlineDate}
-							class="w-full rounded-lg border px-2.5 py-2 text-[12.5px] tabular-nums outline-none focus:border-indigo-500"
+							class="w-full rounded-lg border px-3 py-2 text-[13px] tabular-nums outline-none focus:border-indigo-500"
 							style="background-color: var(--bg-subtle); border-color: var(--border);"
 						/>
 					</div>
@@ -404,14 +398,47 @@
 							id="insp-dead-time"
 							type="time"
 							bind:value={deadlineTime}
-							class="w-full rounded-lg border px-2.5 py-2 text-[12.5px] tabular-nums outline-none focus:border-indigo-500"
+							class="w-full rounded-lg border px-3 py-2 text-[13px] tabular-nums outline-none focus:border-indigo-500"
+							style="background-color: var(--bg-subtle); border-color: var(--border);"
+						/>
+					</div>
+
+					<div class="space-y-1">
+						<label
+							for="insp-sched-date"
+							class="text-[11px] font-medium tracking-wider uppercase"
+							style="color: var(--text-muted);"
+						>
+							Scheduled Start Date
+						</label>
+						<input
+							id="insp-sched-date"
+							type="date"
+							bind:value={scheduledDate}
+							class="w-full rounded-lg border px-3 py-2 text-[13px] tabular-nums outline-none focus:border-indigo-500"
+							style="background-color: var(--bg-subtle); border-color: var(--border);"
+						/>
+					</div>
+					<div class="space-y-1">
+						<label
+							for="insp-sched-time"
+							class="text-[11px] font-medium tracking-wider uppercase"
+							style="color: var(--text-muted);"
+						>
+							Start Time
+						</label>
+						<input
+							id="insp-sched-time"
+							type="time"
+							bind:value={scheduledTime}
+							class="w-full rounded-lg border px-3 py-2 text-[13px] tabular-nums outline-none focus:border-indigo-500"
 							style="background-color: var(--bg-subtle); border-color: var(--border);"
 						/>
 					</div>
 				</div>
 
 				<!-- Duration & Repeat -->
-				<div class="grid grid-cols-2 gap-3">
+				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 					<div class="space-y-1">
 						<label
 							for="insp-est"
@@ -427,7 +454,7 @@
 							max="10080"
 							placeholder="30"
 							bind:value={estimatedMinutes}
-							class="w-full rounded-lg border px-2.5 py-2 text-[12.5px] tabular-nums outline-none focus:border-indigo-500"
+							class="w-full rounded-lg border px-3 py-2 text-[13px] tabular-nums outline-none focus:border-indigo-500"
 							style="background-color: var(--bg-subtle); border-color: var(--border);"
 						/>
 					</div>
@@ -443,7 +470,7 @@
 						<select
 							id="insp-repeat"
 							bind:value={repeat}
-							class="w-full rounded-lg border px-2.5 py-2 text-[12.5px] capitalize outline-none focus:border-indigo-500"
+							class="w-full rounded-lg border py-2 pr-9 pl-3 text-[13px] capitalize outline-none focus:border-indigo-500"
 							style="background-color: var(--bg-subtle); border-color: var(--border);"
 						>
 							{#each TASK_REPEATS as r (r)}
@@ -465,7 +492,7 @@
 					<select
 						id="insp-rem"
 						bind:value={reminderMode}
-						class="w-full rounded-lg border px-2.5 py-2 text-[12.5px] outline-none focus:border-indigo-500"
+						class="w-full rounded-lg border py-2 pr-9 pl-3 text-[13px] outline-none focus:border-indigo-500"
 						style="background-color: var(--bg-subtle); border-color: var(--border);"
 					>
 						<option value="0">At deadline</option>
@@ -477,19 +504,19 @@
 					</select>
 
 					{#if reminderMode === 'custom'}
-						<div class="grid grid-cols-2 gap-3 pt-1">
+						<div class="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
 							<input
 								type="date"
 								aria-label="Custom reminder date"
 								bind:value={customReminderDate}
-								class="w-full rounded-lg border px-2.5 py-2 text-[12.5px] tabular-nums outline-none focus:border-indigo-500"
+								class="w-full rounded-lg border px-3 py-2 text-[13px] tabular-nums outline-none focus:border-indigo-500"
 								style="background-color: var(--bg-subtle); border-color: var(--border);"
 							/>
 							<input
 								type="time"
 								aria-label="Custom reminder time"
 								bind:value={customReminderTime}
-								class="w-full rounded-lg border px-2.5 py-2 text-[12.5px] tabular-nums outline-none focus:border-indigo-500"
+								class="w-full rounded-lg border px-3 py-2 text-[13px] tabular-nums outline-none focus:border-indigo-500"
 								style="background-color: var(--bg-subtle); border-color: var(--border);"
 							/>
 						</div>
@@ -552,9 +579,9 @@
 					<button
 						type="submit"
 						disabled={isSaving || !title.trim()}
-						class="rounded-lg bg-indigo-600 px-4 py-1.5 text-[12.5px] font-medium text-white shadow-sm transition-colors hover:bg-indigo-500 disabled:opacity-50"
+						class="rounded-lg bg-indigo-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm transition-colors hover:bg-indigo-500 disabled:opacity-50"
 					>
-						{isSaving ? 'Saving...' : 'Save'}
+						{isSaving ? 'Saving...' : inspected ? 'Save Changes' : 'Create Task'}
 					</button>
 				</div>
 			</div>

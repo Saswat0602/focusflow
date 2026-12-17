@@ -125,9 +125,7 @@ export class NotificationsStore {
 		}
 	}
 
-	async openPopover(): Promise<void> {
-		this.popoverOpen = true;
-		this.refreshPushStatus();
+	async markAllRead(): Promise<void> {
 		if (this.unreadCount > 0) {
 			this.unreadCount = 0;
 			await fetch('/api/notifications', {
@@ -137,6 +135,12 @@ export class NotificationsStore {
 			}).catch(() => undefined);
 		}
 		await this.refreshLogs();
+	}
+
+	async openPopover(): Promise<void> {
+		this.popoverOpen = true;
+		this.refreshPushStatus();
+		await this.markAllRead();
 	}
 
 	closePopover(): void {
@@ -168,28 +172,43 @@ export class NotificationsStore {
 			await this.enablePush();
 		}
 
-		const res = await fetch('/api/notifications/test', { method: 'POST' });
-		if (!res.ok) {
-			const err = (await res.json().catch(() => ({}))) as { error?: string };
-			this.tasks.pushToast({
-				kind: 'error',
-				message: err.error || 'Could not schedule test alert'
-			});
-			return;
-		}
-
-		const data = (await res.json()) as { task: import('#lib/domain/task.ts').TaskDto };
-		this.tasks.items = [data.task, ...this.tasks.items.filter((t) => t.id !== data.task.id)];
 		this.testCountdown = 5;
+		this.tasks.pushToast({
+			kind: 'info',
+			message: 'Test alert scheduled in 5s (no task created)'
+		});
 
 		this.testTimerId = setInterval(() => {
 			this.testCountdown -= 1;
 			if (this.testCountdown <= 0) {
 				if (this.testTimerId) clearInterval(this.testTimerId);
 				this.testTimerId = null;
-				void this.triggerServerTick();
+				void this.dispatchImmediateTestAlert();
 			}
 		}, 1000);
+	}
+
+	private async dispatchImmediateTestAlert(): Promise<void> {
+		try {
+			const res = await fetch('/api/notifications/test', { method: 'POST' });
+			if (!res.ok) {
+				const err = (await res.json().catch(() => ({}))) as { error?: string };
+				this.tasks.pushToast({
+					kind: 'error',
+					message: err.error || 'Could not send test alert'
+				});
+				return;
+			}
+			const body = (await res.json()) as { log?: NotificationLogDto };
+			if (body.log) {
+				this.handleIncomingLog(body.log);
+			}
+		} catch {
+			this.tasks.pushToast({
+				kind: 'error',
+				message: 'Network error while sending test alert'
+			});
+		}
 	}
 
 	private connectStream(): void {
@@ -239,20 +258,27 @@ export class NotificationsStore {
 				? `${channels.join(' · ')}${log.recipientEmail ? ` (${log.recipientEmail})` : ''}`
 				: log.errorSummary || 'Reminder triggered';
 
+		const isTestAlert = log.taskId === 'test-alert';
 		this.tasks.pushToast(
-			{
-				kind: 'alert',
-				message: log.taskTitle,
-				detail,
-				actionLabel: 'Mark Done',
-				onAction: async () => {
-					await this.tasks.transitionStatus(log.taskId, 'completed');
-				},
-				secondaryLabel: 'Snooze 10m',
-				onSecondary: async () => {
-					await this.tasks.snoozeTask(log.taskId, 10);
-				}
-			},
+			isTestAlert
+				? {
+						kind: 'alert',
+						message: log.taskTitle,
+						detail
+					}
+				: {
+						kind: 'alert',
+						message: log.taskTitle,
+						detail,
+						actionLabel: 'Mark Done',
+						onAction: async () => {
+							await this.tasks.transitionStatus(log.taskId, 'completed');
+						},
+						secondaryLabel: 'Snooze 10m',
+						onSecondary: async () => {
+							await this.tasks.snoozeTask(log.taskId, 10);
+						}
+					},
 			10_000
 		);
 	}

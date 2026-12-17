@@ -1,4 +1,6 @@
 <script lang="ts">
+	import PageHeader from '#lib/components/layout/PageHeader.svelte';
+	import MobileTaskLauncher from '#lib/components/tasks/MobileTaskLauncher.svelte';
 	import QuickAddBar from '#lib/components/tasks/QuickAddBar.svelte';
 	import TaskRow from '#lib/components/tasks/TaskRow.svelte';
 	import type { TaskStatus } from '#lib/domain/task.ts';
@@ -65,17 +67,30 @@
 		});
 	});
 
-	const weeklyGoals = $derived(weekItems.filter((t) => t.horizon === 'week'));
-	const scheduledDaily = $derived(weekItems.filter((t) => t.horizon !== 'week'));
+	const overdueCarryover = $derived(
+		weekOffset === 0 && !selectedDateKey
+			? weekItems.filter(
+					(t) =>
+						t.status !== 'completed' &&
+						t.deadlineAt !== null &&
+						new Date(t.deadlineAt).getTime() < clock.nowMs
+				)
+			: []
+	);
+	const weeklyGoals = $derived(
+		weekItems.filter((t) => t.horizon === 'week' && !overdueCarryover.includes(t))
+	);
+	const scheduledDaily = $derived(
+		weekItems.filter((t) => t.horizon !== 'week' && !overdueCarryover.includes(t))
+	);
 
 	const handleTransition = (id: string, next: TaskStatus) => tasks.transitionStatus(id, next);
 	const handleOpen = (id: string) => tasks.openInspector(id);
 </script>
 
-<div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-	<div>
-		<h1 class="text-[22px] font-semibold tracking-[-0.02em]">This Week</h1>
-		<div class="mt-1 flex items-center gap-2">
+<PageHeader sectionLabel="This Week">
+	{#snippet subtitle()}
+		<div class="flex flex-wrap items-center gap-1.5">
 			<button
 				type="button"
 				onclick={() => {
@@ -88,7 +103,9 @@
 			>
 				<ChevronLeft class="h-4 w-4" />
 			</button>
-			<span class="text-[13px] font-medium tabular-nums">{weekRangeLabel}</span>
+			<span class="font-medium tabular-nums" style="color: var(--text-primary);">
+				{weekRangeLabel}
+			</span>
 			<button
 				type="button"
 				onclick={() => {
@@ -114,57 +131,90 @@
 				</button>
 			{/if}
 		</div>
-	</div>
+	{/snippet}
 
-	<button
-		type="button"
-		onclick={() => (selectedDateKey = null)}
-		class="self-start rounded-lg px-3 py-1.5 text-[12px] font-medium transition-colors {!selectedDateKey
-			? 'bg-indigo-600 text-white'
-			: 'surface-card'}"
-		style={!selectedDateKey ? '' : 'color: var(--text-secondary);'}
-	>
-		All Week
-	</button>
-</div>
+	{#snippet actions()}
+		<button
+			type="button"
+			onclick={() => (selectedDateKey = null)}
+			class="rounded-lg px-3 py-1.5 text-[12px] font-medium transition-colors {!selectedDateKey
+				? 'bg-indigo-600 text-white'
+				: 'surface-card'}"
+			style={!selectedDateKey ? '' : 'color: var(--text-secondary);'}
+		>
+			All Week ({weekItems.length})
+		</button>
+	{/snippet}
+</PageHeader>
 
 <!-- Interactive 7-Day Strip (Monday - Sunday) -->
-<div class="mb-6 grid grid-cols-7 gap-2">
+<div class="surface-card mb-5 grid grid-cols-7 gap-1 rounded-xl p-1.5 sm:mb-6 sm:gap-1.5 sm:p-2">
 	{#each days as d (d.key)}
 		{@const selected = selectedDateKey === d.key}
 		{@const isToday = d.key === todayKey}
 		<button
 			type="button"
 			onclick={() => (selectedDateKey = selected ? null : d.key)}
-			class="surface-card flex flex-col items-center gap-1 rounded-xl px-1 py-3 transition-all {selected
-				? 'border-indigo-500 ring-1 ring-indigo-500/35'
-				: 'hover:border-indigo-500/40'}"
+			class="flex flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-2 transition-all sm:gap-1 sm:py-2.5 {selected
+				? 'bg-indigo-600 text-white shadow-sm'
+				: isToday
+					? 'bg-indigo-500/12 text-indigo-500 dark:text-indigo-400'
+					: 'hover:bg-black/5 dark:hover:bg-white/5'}"
 		>
 			<span
-				class="text-[10.5px] font-medium uppercase"
-				style="color: {isToday ? 'var(--accent)' : 'var(--text-muted)'};"
+				class="text-[10px] font-medium uppercase sm:text-[11px]"
+				style={selected || isToday ? '' : 'color: var(--text-muted);'}
 			>
-				{d.weekday}
+				<span class="sm:hidden">{d.weekday.slice(0, 1)}</span>
+				<span class="hidden sm:inline">{d.weekday}</span>
 			</span>
-			<span class="text-[15px] font-semibold tabular-nums {isToday ? 'text-indigo-400' : ''}">
+			<span class="text-[14px] font-semibold tabular-nums sm:text-[15px]">
 				{d.dayNum}
 			</span>
 			<span class="flex h-1.5 items-center gap-0.5">
 				{#if d.activeCount > 0}
-					<span class="h-1.5 w-1.5 rounded-full bg-indigo-500"></span>
+					<span class="h-1.5 w-1.5 rounded-full {selected ? 'bg-white' : 'bg-indigo-500'}"></span>
 				{/if}
 			</span>
 		</button>
 	{/each}
 </div>
 
-<div class="mb-6">
+<div class="mb-5 md:hidden">
+	<MobileTaskLauncher
+		fixedHorizon="week"
+		defaultDate={selectedDateKey}
+		label="Add weekly or scheduled task..."
+	/>
+</div>
+<div class="mb-6 hidden md:block">
 	<QuickAddBar fixedHorizon="week" defaultDate={selectedDateKey} />
 </div>
 
-<div class="space-y-5">
-	<section class="surface-card rounded-xl p-5">
-		<h2 class="mb-2 text-[13.5px] font-semibold tracking-[-0.01em]">Weekly Goals</h2>
+<div class="space-y-4 sm:space-y-5">
+	{#if overdueCarryover.length > 0}
+		<section class="surface-card rounded-xl border-rose-500/30 p-4 sm:p-5">
+			<h2
+				class="mb-2 text-[13.5px] font-semibold tracking-[-0.01em] text-rose-500 dark:text-rose-400"
+			>
+				Overdue &amp; Attention Needed ({overdueCarryover.length})
+			</h2>
+			{#each overdueCarryover as t (t.id)}
+				<TaskRow
+					task={t}
+					showDate={true}
+					timezone={preferences.timezone}
+					onTransition={handleTransition}
+					onOpen={handleOpen}
+				/>
+			{/each}
+		</section>
+	{/if}
+
+	<section class="surface-card rounded-xl p-4 sm:p-5">
+		<h2 class="mb-2 text-[13.5px] font-semibold tracking-[-0.01em]">
+			Weekly Goals ({weeklyGoals.length})
+		</h2>
 		{#if weeklyGoals.length > 0}
 			{#each weeklyGoals as t (t.id)}
 				<TaskRow
@@ -176,14 +226,16 @@
 				/>
 			{/each}
 		{:else}
-			<div class="py-6 text-center text-[13px]" style="color: var(--text-muted);">
+			<div class="py-5 text-center text-[13px]" style="color: var(--text-muted);">
 				No weekly goals for this selection.
 			</div>
 		{/if}
 	</section>
 
-	<section class="surface-card rounded-xl p-5">
-		<h2 class="mb-2 text-[13.5px] font-semibold tracking-[-0.01em]">Scheduled This Week</h2>
+	<section class="surface-card rounded-xl p-4 sm:p-5">
+		<h2 class="mb-2 text-[13.5px] font-semibold tracking-[-0.01em]">
+			Tasks This Week ({scheduledDaily.length})
+		</h2>
 		{#if scheduledDaily.length > 0}
 			{#each scheduledDaily as t (t.id)}
 				<TaskRow
@@ -195,8 +247,8 @@
 				/>
 			{/each}
 		{:else}
-			<div class="py-6 text-center text-[13px]" style="color: var(--text-muted);">
-				No scheduled tasks in this range.
+			<div class="py-5 text-center text-[13px]" style="color: var(--text-muted);">
+				No tasks in this range.
 			</div>
 		{/if}
 	</section>

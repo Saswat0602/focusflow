@@ -157,6 +157,21 @@ input:checked + .toggle-track::after {
 	transform: translateX(15px);
 }
 
+/* Prevent select text overlapping @tailwindcss/forms chevron and clean mobile date/time widths */
+select:not([multiple]) {
+	padding-right: 2.25rem;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+input[type='date'],
+input[type='time'],
+input[type='datetime-local'] {
+	min-width: 0;
+	max-width: 100%;
+	color-scheme: inherit;
+}
+
 ::-webkit-scrollbar {
 	width: 6px;
 	height: 6px;

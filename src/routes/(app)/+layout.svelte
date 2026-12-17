@@ -3,7 +3,6 @@
 	import { authClient } from '#lib/auth-client.ts';
 	import { wipeAllFocusFlowIdb } from '#lib/client/offline-queue.ts';
 	import { unsubscribeCurrentDevice } from '#lib/client/push-manager.ts';
-	import NotificationPopover from '#lib/components/notifications/NotificationPopover.svelte';
 	import SyncConflictBanner from '#lib/components/tasks/SyncConflictBanner.svelte';
 	import TaskInspectorDrawer from '#lib/components/tasks/TaskInspectorDrawer.svelte';
 	import ToastStack from '#lib/components/tasks/ToastStack.svelte';
@@ -43,7 +42,15 @@
 	});
 	const notifications = new NotificationsStore({ prefs: preferences, tasks });
 
-	setFocusFlowContext({ clock, preferences, tasks, notifications });
+	setFocusFlowContext({
+		clock,
+		preferences,
+		tasks,
+		notifications,
+		get userName() {
+			return data.user.name;
+		}
+	});
 
 	$effect(() => {
 		clock.start();
@@ -237,6 +244,28 @@
 			</a>
 
 			<a
+				href={resolve('/(app)/notifications')}
+				class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors"
+				style="background-color: {currentPath === '/notifications'
+					? 'var(--accent-soft)'
+					: 'transparent'}; color: {currentPath === '/notifications'
+					? 'var(--accent)'
+					: 'var(--text-secondary)'};"
+			>
+				<span class="flex items-center gap-2.5">
+					<Bell class="h-4 w-4" />
+					<span>Notifications</span>
+				</span>
+				{#if notifications.unreadCount > 0}
+					<span
+						class="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10.5px] font-semibold text-white tabular-nums"
+					>
+						{notifications.unreadCount}
+					</span>
+				{/if}
+			</a>
+
+			<a
 				href={resolve('/(app)/settings')}
 				class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors"
 				style="background-color: {currentPath === '/settings'
@@ -254,9 +283,8 @@
 
 		<!-- Sidebar Footer -->
 		<div class="hairline-t space-y-2.5 p-3.5">
-			<button
-				type="button"
-				onclick={() => notifications.openPopover()}
+			<a
+				href={resolve('/(app)/notifications')}
 				class="surface-card block w-full rounded-lg p-2.5 text-left transition-colors hover:border-indigo-500/40"
 			>
 				<div class="mb-1 flex items-center justify-between">
@@ -287,7 +315,7 @@
 				<div class="truncate text-[11.5px]" style="color: var(--text-secondary);">
 					{preferences.notificationEmail}
 				</div>
-			</button>
+			</a>
 
 			<div class="flex items-center justify-between px-1">
 				<span class="text-[11.5px]" style="color: var(--text-muted);">Appearance</span>
@@ -355,9 +383,8 @@
 				>
 					<Plus class="h-4 w-4" />
 				</button>
-				<button
-					type="button"
-					onclick={() => notifications.openPopover()}
+				<a
+					href={resolve('/(app)/notifications')}
 					class="relative rounded-lg p-2 hover:bg-black/5 dark:hover:bg-white/5"
 					style="color: var(--text-secondary);"
 					aria-label="Notifications"
@@ -366,7 +393,7 @@
 					{#if notifications.unreadCount > 0}
 						<span class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-indigo-500"></span>
 					{/if}
-				</button>
+				</a>
 				<a
 					href={resolve('/(app)/settings')}
 					class="rounded-lg p-2 hover:bg-black/5 dark:hover:bg-white/5"
@@ -401,13 +428,13 @@
 
 <!-- Mobile Fixed Bottom Tab Bar -->
 <nav
-	class="hairline-t pb-safe fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-4 backdrop-blur-md md:hidden"
+	class="hairline-t pb-safe fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-5 backdrop-blur-md md:hidden"
 	style="background-color: color-mix(in srgb, var(--bg-canvas) 94%, transparent);"
 	aria-label="Mobile Navigation"
 >
 	<a
 		href={resolve('/(app)')}
-		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
+		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[10.5px] font-medium"
 		style="color: {currentPath === '/' ? 'var(--accent)' : 'var(--text-muted)'};"
 	>
 		<LayoutGrid class="h-[18px] w-[18px]" />
@@ -415,7 +442,7 @@
 	</a>
 	<a
 		href={resolve('/(app)/today')}
-		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
+		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[10.5px] font-medium"
 		style="color: {currentPath === '/today' ? 'var(--accent)' : 'var(--text-muted)'};"
 	>
 		<Sun class="h-[18px] w-[18px]" />
@@ -423,7 +450,7 @@
 	</a>
 	<a
 		href={resolve('/(app)/week')}
-		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
+		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[10.5px] font-medium"
 		style="color: {currentPath === '/week' ? 'var(--accent)' : 'var(--text-muted)'};"
 	>
 		<CalendarDays class="h-[18px] w-[18px]" />
@@ -431,14 +458,26 @@
 	</a>
 	<a
 		href={resolve('/(app)/month')}
-		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
+		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[10.5px] font-medium"
 		style="color: {currentPath === '/month' ? 'var(--accent)' : 'var(--text-muted)'};"
 	>
 		<Calendar class="h-[18px] w-[18px]" />
 		<span>Month</span>
 	</a>
+	<a
+		href={resolve('/(app)/notifications')}
+		class="relative flex min-h-[44px] flex-col items-center justify-center gap-1 text-[10.5px] font-medium"
+		style="color: {currentPath === '/notifications' ? 'var(--accent)' : 'var(--text-muted)'};"
+	>
+		<div class="relative">
+			<Bell class="h-[18px] w-[18px]" />
+			{#if notifications.unreadCount > 0}
+				<span class="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-indigo-500"></span>
+			{/if}
+		</div>
+		<span>Alerts</span>
+	</a>
 </nav>
 
 <TaskInspectorDrawer />
-<NotificationPopover />
 <ToastStack />

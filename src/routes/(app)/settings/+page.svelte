@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { authClient } from '#lib/auth-client.ts';
+	import { wipeAllFocusFlowIdb } from '#lib/client/offline-queue.ts';
 	import { unsubscribeCurrentDevice } from '#lib/client/push-manager.ts';
+	import PageHeader from '#lib/components/layout/PageHeader.svelte';
 	import type { SafeSessionDto } from '#lib/server/auth/session-presenter.ts';
 	import { getFocusFlowContext } from '#lib/stores/context.ts';
 	import { goto } from '$app/navigation';
@@ -192,35 +194,38 @@
 
 	async function handleSignOut() {
 		await unsubscribeCurrentDevice();
+		await wipeAllFocusFlowIdb();
 		await authClient.signOut();
 		await goto(resolve('/login'));
 	}
 </script>
 
 <div class="space-y-6">
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<div>
-			<h1 class="text-[22px] font-semibold tracking-[-0.02em]">Settings</h1>
-			<p class="mt-0.5 text-[13px]" style="color: var(--text-secondary);">
+	<PageHeader sectionLabel="Settings">
+		{#snippet subtitle()}
+			<span>
 				Manage timezone accuracy, verified reminder email, Web Push devices, and Google OAuth
 				sessions.
-			</p>
-		</div>
-		<button
-			type="button"
-			onclick={handleSignOut}
-			class="surface-card inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-[12.5px] font-medium text-rose-400 hover:border-rose-500/40"
-		>
-			<LogOut class="h-4 w-4" />
-			<span>Sign out</span>
-		</button>
-	</div>
+			</span>
+		{/snippet}
 
-	<div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+		{#snippet actions()}
+			<button
+				type="button"
+				onclick={handleSignOut}
+				class="surface-card inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-[12.5px] font-medium text-rose-500 hover:border-rose-500/40 dark:text-rose-400"
+			>
+				<LogOut class="h-4 w-4" />
+				<span>Sign out</span>
+			</button>
+		{/snippet}
+	</PageHeader>
+
+	<div class="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-12">
 		<!-- Left: Preferences & Email Verification -->
 		<form
 			onsubmit={handleSavePreferences}
-			class="surface-card space-y-5 rounded-xl p-5 lg:col-span-7"
+			class="surface-card space-y-5 rounded-xl p-4 sm:p-5 lg:col-span-7"
 		>
 			<h2 class="text-[14px] font-semibold">Timezone &amp; Reminder Preferences</h2>
 
@@ -236,7 +241,7 @@
 					<select
 						id="pref-tz-mode"
 						bind:value={timezoneMode}
-						class="w-full rounded-lg border px-3 py-2 text-[13px] outline-none focus:border-indigo-500"
+						class="w-full rounded-lg border py-2 pr-9 pl-3 text-[13px] outline-none focus:border-indigo-500"
 						style="background-color: var(--bg-subtle); border-color: var(--border);"
 					>
 						<option value="auto">Auto-detect from browser</option>
@@ -256,7 +261,7 @@
 						id="pref-tz"
 						bind:value={timezoneInput}
 						disabled={timezoneMode === 'auto'}
-						class="w-full rounded-lg border px-3 py-2 text-[13px] outline-none focus:border-indigo-500 disabled:opacity-60"
+						class="w-full rounded-lg border py-2 pr-9 pl-3 text-[13px] outline-none focus:border-indigo-500 disabled:opacity-60"
 						style="background-color: var(--bg-subtle); border-color: var(--border);"
 					>
 						{#each supportedTimezones as tz (tz)}
@@ -267,7 +272,7 @@
 			</div>
 
 			<div class="space-y-1.5">
-				<div class="flex items-center justify-between">
+				<div class="flex flex-wrap items-center justify-between gap-1.5">
 					<label
 						for="pref-email"
 						class="text-[11px] font-medium tracking-wider uppercase"
@@ -275,9 +280,11 @@
 					>
 						Notification Email
 					</label>
-					<span class="inline-flex items-center gap-1 text-[11px] text-emerald-400">
-						<CheckCircle2 class="h-3.5 w-3.5" />
-						Verified: {preferences.notificationEmail}
+					<span
+						class="inline-flex items-center gap-1 text-[11px] text-emerald-500 dark:text-emerald-400"
+					>
+						<CheckCircle2 class="h-3.5 w-3.5 shrink-0" />
+						<span class="truncate">Verified: {preferences.notificationEmail}</span>
 					</span>
 				</div>
 				<input
@@ -306,7 +313,7 @@
 					<select
 						id="pref-offset"
 						bind:value={defaultOffset}
-						class="w-full rounded-lg border px-3 py-2 text-[13px] outline-none focus:border-indigo-500"
+						class="w-full rounded-lg border py-2 pr-9 pl-3 text-[13px] outline-none focus:border-indigo-500"
 						style="background-color: var(--bg-subtle); border-color: var(--border);"
 					>
 						<option value="0">At deadline</option>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import PageHeader from '#lib/components/layout/PageHeader.svelte';
+	import MobileTaskLauncher from '#lib/components/tasks/MobileTaskLauncher.svelte';
 	import QuickAddBar from '#lib/components/tasks/QuickAddBar.svelte';
 	import TaskCountdownBadge from '#lib/components/tasks/TaskCountdownBadge.svelte';
 	import TaskRow from '#lib/components/tasks/TaskRow.svelte';
@@ -52,14 +54,13 @@
 	const handleOpen = (id: string) => tasks.openInspector(id);
 </script>
 
-<div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-	<div>
-		<h1 class="text-[22px] leading-tight font-semibold tracking-[-0.02em]">Overview</h1>
-		<p class="mt-0.5 text-[13px]" style="color: var(--text-secondary);">{dateHeading}</p>
-	</div>
+<PageHeader sectionLabel="Overview">
+	{#snippet subtitle()}
+		<span>{dateHeading}</span>
+	{/snippet}
 
-	<div class="flex items-center gap-2">
-		<div class="relative flex-1 sm:w-56">
+	{#snippet actions()}
+		<div class="relative w-full min-w-[180px] flex-1 sm:w-56 sm:flex-initial">
 			<Search
 				class="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2"
 				style="color: var(--text-muted);"
@@ -92,9 +93,8 @@
 				: 'Test 5s Alert'}
 		</button>
 
-		<button
-			type="button"
-			onclick={() => notifications.openPopover()}
+		<a
+			href={resolve('/(app)/notifications')}
 			class="surface-card relative hidden rounded-lg p-2 transition-colors hover:border-indigo-500/50 md:inline-flex"
 			style="color: var(--text-secondary);"
 			aria-label="Notifications"
@@ -103,9 +103,9 @@
 			{#if notifications.unreadCount > 0}
 				<span class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-indigo-500"></span>
 			{/if}
-		</button>
-	</div>
-</div>
+		</a>
+	{/snippet}
+</PageHeader>
 
 <!-- 3-Column Progress Strip (Synced with Single Bucket Truth) -->
 <div class="mb-5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
@@ -184,15 +184,18 @@
 	</a>
 </div>
 
-<!-- Inline Quick-Add -->
-<div class="mb-6">
+<!-- Task Creation: Modal Launcher on Mobile, Quick-Add on Desktop -->
+<div class="mb-5 md:hidden">
+	<MobileTaskLauncher />
+</div>
+<div class="mb-6 hidden md:block">
 	<QuickAddBar />
 </div>
 
 <!-- Balanced 2-Column Content Grid -->
 <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
 	<!-- Left Column: Today's Focus -->
-	<section class="surface-card rounded-xl p-5 lg:col-span-7">
+	<section class="surface-card rounded-xl p-4 sm:p-5 lg:col-span-7">
 		<div class="mb-3 flex items-center justify-between">
 			<h2 class="text-[14px] font-semibold tracking-[-0.01em]">Today's Focus</h2>
 			<a

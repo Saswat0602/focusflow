@@ -38,6 +38,7 @@ export class TasksStore {
 	inspectorTaskId = $state<string | null>(null);
 	inspectorDefaultHorizon = $state<TaskHorizon>('today');
 	inspectorDefaultDate = $state<string | null>(null);
+	inspectorDefaultTitle = $state('');
 	notifPopoverOpen = $state(false);
 	toasts = $state<ToastItem[]>([]);
 	conflicts = $state<OfflineConflictItem[]>([]);
@@ -180,11 +181,13 @@ export class TasksStore {
 	openInspector(
 		taskId: string | null = null,
 		defaultHorizon: TaskHorizon = 'today',
-		defaultDate: string | null = null
+		defaultDate: string | null = null,
+		defaultTitle = ''
 	): void {
 		this.inspectorTaskId = taskId;
 		this.inspectorDefaultHorizon = defaultHorizon;
 		this.inspectorDefaultDate = defaultDate;
+		this.inspectorDefaultTitle = defaultTitle;
 		this.inspectorOpen = true;
 	}
 

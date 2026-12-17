@@ -10,7 +10,7 @@
 	import { localPartsToIso } from '#lib/domain/local-datetime.ts';
 	import { formatLocalDateKey } from '#lib/domain/time-buckets.ts';
 	import { getFocusFlowContext } from '#lib/stores/context.ts';
-	import { Bell, Mail, Plus } from '@lucide/svelte';
+	import { Bell, Mail, Plus, SlidersHorizontal } from '@lucide/svelte';
 
 	interface Props {
 		fixedHorizon?: TaskHorizon | null;
@@ -90,11 +90,15 @@
 			isSubmitting = false;
 		}
 	}
+	function handleOpenModal() {
+		ctx.tasks.openInspector(null, fixedHorizon ?? selectedHorizon, dueDate || null, title.trim());
+		title = '';
+	}
 </script>
 
 <form
 	onsubmit={handleSubmit}
-	class="surface-card flex flex-wrap items-center gap-2 rounded-xl px-3.5 py-2.5 transition-colors focus-within:border-indigo-500/60 sm:flex-nowrap"
+	class="surface-card flex flex-wrap items-center gap-2 rounded-xl px-3.5 py-2.5 transition-colors focus-within:border-indigo-500/60"
 >
 	<Plus class="h-4 w-4 shrink-0" style="color: var(--text-muted);" />
 	<input
@@ -103,16 +107,16 @@
 		placeholder="Add a task and press Enter..."
 		autocomplete="off"
 		aria-label="Quick add task title"
-		class="min-w-[160px] flex-1 border-none bg-transparent p-0 text-[13.5px] outline-none placeholder:text-gray-500 focus:ring-0"
+		class="min-w-[180px] flex-1 border-none bg-transparent p-0 text-[13.5px] outline-none placeholder:text-gray-500 focus:ring-0"
 	/>
 
-	<div class="ml-auto flex flex-wrap items-center gap-1.5">
+	<div class="ml-auto flex flex-wrap items-center gap-2">
 		{#if !fixedHorizon}
 			<select
 				bind:value={selectedHorizon}
 				aria-label="Task scope"
-				class="cursor-pointer rounded-md border-none px-2 py-1 text-[12px] font-medium outline-none focus:ring-1 focus:ring-indigo-500"
-				style="background-color: var(--bg-subtle); color: var(--text-secondary);"
+				class="h-8 cursor-pointer rounded-lg border px-2.5 pr-8 text-[12px] font-medium outline-none focus:border-indigo-500"
+				style="background-color: var(--bg-subtle); border-color: var(--border); color: var(--text-secondary);"
 			>
 				{#each TASK_HORIZONS as h (h)}
 					<option value={h}>{h === 'today' ? 'Today' : h === 'week' ? 'Weekly' : 'Monthly'}</option>
@@ -123,8 +127,8 @@
 		<select
 			bind:value={priority}
 			aria-label="Task priority"
-			class="cursor-pointer rounded-md border-none px-2 py-1 text-[12px] font-medium capitalize outline-none focus:ring-1 focus:ring-indigo-500"
-			style="background-color: var(--bg-subtle); color: var(--text-secondary);"
+			class="h-8 cursor-pointer rounded-lg border px-2.5 pr-8 text-[12px] font-medium capitalize outline-none focus:border-indigo-500"
+			style="background-color: var(--bg-subtle); border-color: var(--border); color: var(--text-secondary);"
 		>
 			{#each TASK_PRIORITIES as p (p)}
 				<option value={p}>{p}</option>
@@ -136,8 +140,8 @@
 			bind:value={dueDate}
 			aria-label="Deadline date"
 			title="Deadline date"
-			class="rounded-md border-none px-2 py-1 text-[12px] tabular-nums outline-none focus:ring-1 focus:ring-indigo-500"
-			style="background-color: var(--bg-subtle); color: var(--text-secondary);"
+			class="h-8 rounded-lg border px-2.5 text-[12px] tabular-nums outline-none focus:border-indigo-500"
+			style="background-color: var(--bg-subtle); border-color: var(--border); color: var(--text-secondary);"
 		/>
 
 		<input
@@ -145,8 +149,8 @@
 			bind:value={deadlineTime}
 			aria-label="Deadline time"
 			title="Deadline time"
-			class="rounded-md border-none px-2 py-1 text-[12px] tabular-nums outline-none focus:ring-1 focus:ring-indigo-500"
-			style="background-color: var(--bg-subtle); color: var(--text-secondary);"
+			class="h-8 rounded-lg border px-2.5 text-[12px] tabular-nums outline-none focus:border-indigo-500"
+			style="background-color: var(--bg-subtle); border-color: var(--border); color: var(--text-secondary);"
 		/>
 
 		<button
@@ -154,10 +158,10 @@
 			onclick={() => (webPush = !webPush)}
 			title="Toggle Web Push Notification"
 			aria-pressed={webPush}
-			class="rounded-md p-1.5 transition-colors {webPush
-				? 'bg-indigo-500/15 text-indigo-500 dark:text-indigo-400'
-				: ''}"
-			style={webPush ? '' : 'color: var(--text-muted);'}
+			class="flex h-8 w-8 items-center justify-center rounded-lg border transition-colors {webPush
+				? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-500 dark:text-indigo-400'
+				: 'border-transparent'}"
+			style={webPush ? '' : 'color: var(--text-muted); background-color: var(--bg-subtle);'}
 		>
 			<Bell class="h-3.5 w-3.5" />
 		</button>
@@ -167,18 +171,31 @@
 			onclick={() => (email = !email)}
 			title="Toggle Email Reminder"
 			aria-pressed={email}
-			class="rounded-md p-1.5 transition-colors {email
-				? 'bg-indigo-500/15 text-indigo-500 dark:text-indigo-400'
-				: ''}"
-			style={email ? '' : 'color: var(--text-muted);'}
+			class="flex h-8 w-8 items-center justify-center rounded-lg border transition-colors {email
+				? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-500 dark:text-indigo-400'
+				: 'border-transparent'}"
+			style={email ? '' : 'color: var(--text-muted); background-color: var(--bg-subtle);'}
 		>
 			<Mail class="h-3.5 w-3.5" />
 		</button>
 
+		{#if ctx}
+			<button
+				type="button"
+				onclick={handleOpenModal}
+				title="Open full modal with description & options"
+				class="inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-[12px] font-medium transition-colors hover:border-indigo-500/50"
+				style="background-color: var(--bg-subtle); border-color: var(--border); color: var(--text-secondary);"
+			>
+				<SlidersHorizontal class="h-3 w-3" />
+				<span>Details</span>
+			</button>
+		{/if}
+
 		<button
 			type="submit"
 			disabled={isSubmitting || !title.trim()}
-			class="rounded-lg bg-indigo-600 px-3 py-1 text-[12px] font-medium text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+			class="h-8 rounded-lg bg-indigo-600 px-3.5 text-[12px] font-medium text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
 		>
 			{isSubmitting ? 'Adding...' : 'Add'}
 		</button>

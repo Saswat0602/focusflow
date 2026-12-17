@@ -157,12 +157,12 @@ export function bucketTasks(
 			today.push(task);
 		}
 
-		// This Week (Mon-Sun): due/scheduled inside week bounds, or unscheduled with week horizon
+		// This Week (Mon-Sun): due/scheduled inside week bounds, overdue carryover, or unscheduled week/today items
 		const isDueThisWeek =
 			refMs !== null && refMs >= bounds.startOfWeekMs && refMs <= bounds.endOfWeekMs;
 		const isUnscheduledWeek = refMs === null && task.horizon === 'week';
 
-		if (isDueThisWeek || isUnscheduledWeek) {
+		if (isDueThisWeek || isActiveOverdueCarryover || isUnscheduledWeek || isUnscheduledToday) {
 			week.push(task);
 		}
 
@@ -196,7 +196,7 @@ function formatParts(absMs: number): string {
 	const minutes = Math.floor((totalSeconds % 3600) / 60);
 	const seconds = totalSeconds % 60;
 
-	if (days > 0) return `${days}d ${hours}h`;
+	if (days > 0) return `${days}d ${hours}h ${minutes}m`;
 	if (hours > 0) return `${hours}h ${minutes}m`;
 	if (minutes > 0) return `${minutes}m ${String(seconds).padStart(2, '0')}s`;
 	return `${seconds}s`;

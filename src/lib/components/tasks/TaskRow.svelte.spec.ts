@@ -50,13 +50,32 @@ describe('TaskRow.svelte', () => {
 			onOpen
 		});
 
-		await expect.element(page.getByText('Ship FocusFlow countdown badge')).toBeInTheDocument();
-		await expect.element(page.getByText('45m 00s left')).toBeInTheDocument();
+		await expect.element(page.getByText('Ship FocusFlow countdown badge')).toBeVisible();
+		await expect.element(page.getByText('Verify timer and status actions')).toBeVisible();
+		await expect.element(page.getByText('45m 00s left')).toBeVisible();
 
 		await page.getByRole('button', { name: 'Start task timer' }).click();
 		expect(onTransition).toHaveBeenCalledWith(
 			'11111111-1111-4111-8111-111111111111',
 			'in_progress'
 		);
+	});
+
+	it('displays days, hours, and minutes remaining even in compact lists', async () => {
+		const nowMs = Date.parse('2026-12-17T10:00:00.000Z');
+		await render(TaskRow, {
+			task: makeTask({
+				id: '22222222-2222-4222-8222-222222222222',
+				deadlineAt: '2026-12-19T14:15:00.000Z'
+			}),
+			compact: true,
+			timezone: 'UTC',
+			nowMs,
+			onTransition: vi.fn(),
+			onOpen: vi.fn()
+		});
+
+		await expect.element(page.getByText('2d 4h 15m left')).toBeVisible();
+		await expect.element(page.getByText('Verify timer and status actions')).toBeVisible();
 	});
 });

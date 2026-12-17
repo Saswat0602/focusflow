@@ -87,3 +87,28 @@ export function formatZonedTimeOnly(iso: string | null, timezone: string): strin
 		minute: '2-digit'
 	}).format(d);
 }
+
+/**
+ * Extracts a friendly short display name from a full Google account name.
+ */
+export function getFirstName(fullName: string | null | undefined): string {
+	const cleaned = (fullName ?? '').trim();
+	if (!cleaned) return 'there';
+	const [first] = cleaned.split(/\s+/);
+	return first || 'there';
+}
+
+/**
+ * Computes timezone-accurate greeting based on local hour of day.
+ */
+export function getTimeOfDayGreeting(
+	nowMs: number,
+	timezone: string
+): 'Good morning' | 'Good afternoon' | 'Good evening' {
+	const tz = normalizeTimeZone(timezone);
+	const zoned = new TZDate(new Date(nowMs), tz);
+	const hour = zoned.getHours();
+	if (hour < 12) return 'Good morning';
+	if (hour < 17) return 'Good afternoon';
+	return 'Good evening';
+}

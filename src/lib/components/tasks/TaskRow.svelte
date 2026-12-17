@@ -82,8 +82,11 @@
 				{/if}
 			</div>
 
-			{#if !compact && task.description}
-				<p class="mt-0.5 line-clamp-1 text-[12px]" style="color: var(--text-muted);">
+			{#if task.description}
+				<p
+					class="mt-0.5 text-[12px] {compact ? 'line-clamp-1' : 'line-clamp-2'}"
+					style="color: var(--text-muted);"
+				>
 					{task.description}
 				</p>
 			{/if}
@@ -96,8 +99,12 @@
 				onTransition={(next: TaskStatus) => onTransition(task.id, next)}
 			/>
 
-			{#if task.deadlineAt}
-				<TaskCountdownBadge deadlineAt={task.deadlineAt} status={task.status} nowMs={activeNowMs} />
+			{#if task.deadlineAt ?? task.scheduledAt}
+				<TaskCountdownBadge
+					deadlineAt={task.deadlineAt ?? task.scheduledAt}
+					status={task.status}
+					nowMs={activeNowMs}
+				/>
 			{/if}
 
 			{#if timeLabel}

@@ -1,9 +1,9 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { enforceUserRateLimit, resolveUserTimeZone } from '#lib/server/http/api-response.ts';
-import { createTask } from '#lib/server/tasks/task-repository.ts';
+import { enforceUserRateLimit } from '#lib/server/http/api-response.ts';
+import { dispatchTestAlert } from '#lib/server/notifications/dispatcher.ts';
 
-export const POST: RequestHandler = async ({ locals, request, cookies, getClientAddress }) => {
+export const POST: RequestHandler = async ({ locals, request, getClientAddress }) => {
 	if (!locals.user) {
 		return json({ error: 'Unauthorized' }, { status: 401 });
 	}
@@ -19,28 +19,6 @@ export const POST: RequestHandler = async ({ locals, request, cookies, getClient
 	);
 	if (limited) return limited;
 
-	const timezone = await resolveUserTimeZone(locals.user.id, cookies);
-	const triggerAt = new Date(Date.now() + 5000).toISOString();
-
-	const task = await createTask(
-		locals.user.id,
-		{
-			id: crypto.randomUUID(),
-			title: 'Scheduled 5-second test reminder',
-			description: 'Verifies live Web Push notification, Gmail SMTP delivery, and alert chime.',
-			status: 'not_started',
-			priority: 'high',
-			horizon: 'today',
-			scheduledAt: null,
-			deadlineAt: triggerAt,
-			estimatedMinutes: 5,
-			repeat: 'none',
-			channels: { webPush: true, email: true },
-			reminders: [{ triggerAt, channels: { webPush: true, email: true } }],
-			idempotencyKey: crypto.randomUUID()
-		},
-		timezone
-	);
-
-	return json({ task, triggerAt }, { status: 201 });
+	const log = await dispatchTestAlert(locals.user.id);
+	return json({ ok: true, log }, { status: 200 });
 };

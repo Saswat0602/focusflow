@@ -9,6 +9,7 @@ export interface FocusFlowContext {
 	preferences: PreferencesStore;
 	tasks: TasksStore;
 	notifications: NotificationsStore;
+	userName?: string;
 }
 
 export const FOCUSFLOW_CTX_KEY = Symbol('focusflow-context');

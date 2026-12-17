@@ -1,4 +1,6 @@
 <script lang="ts">
+	import PageHeader from '#lib/components/layout/PageHeader.svelte';
+	import MobileTaskLauncher from '#lib/components/tasks/MobileTaskLauncher.svelte';
 	import QuickAddBar from '#lib/components/tasks/QuickAddBar.svelte';
 	import TaskRow from '#lib/components/tasks/TaskRow.svelte';
 	import type { TaskStatus } from '#lib/domain/task.ts';
@@ -97,10 +99,9 @@
 	const handleOpen = (id: string) => tasks.openInspector(id);
 </script>
 
-<div class="mb-6 flex items-center justify-between">
-	<div>
-		<h1 class="text-[22px] font-semibold tracking-[-0.02em]">This Month</h1>
-		<div class="mt-1 flex items-center gap-2">
+<PageHeader sectionLabel="This Month">
+	{#snippet subtitle()}
+		<div class="flex flex-wrap items-center gap-1.5">
 			<button
 				type="button"
 				onclick={() => (monthOffset -= 1)}
@@ -110,7 +111,7 @@
 			>
 				<ChevronLeft class="h-4 w-4" />
 			</button>
-			<span class="text-[13px] font-medium">{monthLabel}</span>
+			<span class="font-medium" style="color: var(--text-primary);">{monthLabel}</span>
 			<button
 				type="button"
 				onclick={() => (monthOffset += 1)}
@@ -130,13 +131,13 @@
 				</button>
 			{/if}
 		</div>
-	</div>
-</div>
+	{/snippet}
+</PageHeader>
 
-<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+<div class="grid grid-cols-1 items-start gap-5 sm:gap-6 lg:grid-cols-12">
 	<!-- Left (7 cols): Monthly Milestones -->
 	<div class="space-y-4 lg:col-span-7">
-		<div class="surface-card rounded-xl p-5">
+		<div class="surface-card rounded-xl p-4 sm:p-5">
 			<div class="mb-2 flex items-center justify-between">
 				<h2 class="text-[14px] font-semibold tracking-[-0.01em]">
 					Monthly Milestones &amp; Schedule
@@ -146,7 +147,7 @@
 				</span>
 			</div>
 			<div
-				class="mb-5 h-1 w-full overflow-hidden rounded-full"
+				class="mb-4 h-1 w-full overflow-hidden rounded-full sm:mb-5"
 				style="background-color: var(--bg-subtle);"
 			>
 				<div
@@ -155,7 +156,14 @@
 				></div>
 			</div>
 
-			<div class="mb-4">
+			<div class="mb-4 md:hidden">
+				<MobileTaskLauncher
+					fixedHorizon="month"
+					defaultDate={effectiveSelectedKey}
+					label="Add monthly milestone or task..."
+				/>
+			</div>
+			<div class="mb-4 hidden md:block">
 				<QuickAddBar fixedHorizon="month" defaultDate={effectiveSelectedKey} />
 			</div>
 
@@ -178,7 +186,7 @@
 	</div>
 
 	<!-- Right (5 cols): Interactive Mon-Sun Calendar -->
-	<div class="surface-card rounded-xl p-5 lg:col-span-5">
+	<div class="surface-card rounded-xl p-4 sm:p-5 lg:col-span-5">
 		<div class="mb-2 grid grid-cols-7 gap-1 text-center">
 			{#each ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as dayLabel, idx (idx)}
 				<div class="py-1 text-[11px] font-medium" style="color: var(--text-muted);">

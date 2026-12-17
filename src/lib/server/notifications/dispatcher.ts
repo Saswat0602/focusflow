@@ -126,6 +126,24 @@ export async function recoverStaleReminderLocks(db: Db, now: Date): Promise<void
 	);
 }
 
+async function resolveUserRecipientAndTimezone(
+	db: Db,
+	userId: string
+): Promise<{ timezone: string; recipientEmail: string | null }> {
+	const prefsCol = db.collection<UserPreferencesDocument>('user_preferences');
+	const prefs = await prefsCol.findOne({ _id: userId });
+	const timezone = prefs?.timezone || 'UTC';
+
+	if (prefs?.notificationEmail && prefs.notificationEmailVerified) {
+		return { timezone, recipientEmail: prefs.notificationEmail };
+	}
+
+	const userDoc = await db
+		.collection<{ _id?: string; id?: string; email?: string }>('user')
+		.findOne({ $or: [{ id: userId }, { _id: userId }] });
+	return { timezone, recipientEmail: userDoc?.email ?? null };
+}
+
 export async function dispatchDueReminders(
 	options: {
 		now?: Date;
@@ -146,7 +164,6 @@ export async function dispatchDueReminders(
 
 	const remindersCol = db.collection<TaskReminderDocument>('task_reminders');
 	const tasksCol = db.collection<TaskDocument>('tasks');
-	const prefsCol = db.collection<UserPreferencesDocument>('user_preferences');
 	const logsCol = db.collection<NotificationLogDocument>('notification_logs');
 
 	const sendPushFn = deps.sendPush ?? ((uid, payload) => sendWebPushToUser(uid, payload, { db }));
@@ -198,18 +215,7 @@ export async function dispatchDueReminders(
 			continue;
 		}
 
-		const prefs = await prefsCol.findOne({ _id: claimed.userId });
-		const timezone = prefs?.timezone || 'UTC';
-		let recipientEmail: string | null;
-
-		if (prefs?.notificationEmail && prefs.notificationEmailVerified) {
-			recipientEmail = prefs.notificationEmail;
-		} else {
-			const userDoc = await db
-				.collection<{ _id?: string; id?: string; email?: string }>('user')
-				.findOne({ $or: [{ id: claimed.userId }, { _id: claimed.userId }] });
-			recipientEmail = userDoc?.email ?? null;
-		}
+		const { timezone, recipientEmail } = await resolveUserRecipientAndTimezone(db, claimed.userId);
 
 		let nextWebPushState = claimed.webPushState;
 		let nextEmailState = claimed.emailState;
@@ -345,4 +351,80 @@ export async function dispatchDueReminders(
 	}
 
 	return summary;
+}
+
+/**
+ * Fires an immediate test notification across Web Push, Gmail SMTP, SSE, and notification logs
+ * without creating any task document in the user's schedule.
+ */
+export async function dispatchTestAlert(
+	userId: string,
+	deps: DispatcherDeps = {}
+): Promise<NotificationLogDto> {
+	const db = deps.db ?? (await getDb());
+	if (!deps.db) {
+		await ensureIndexes(db);
+	}
+
+	const now = new Date();
+	const { timezone, recipientEmail } = await resolveUserRecipientAndTimezone(db, userId);
+	const sendPushFn = deps.sendPush ?? ((uid, payload) => sendWebPushToUser(uid, payload, { db }));
+	const sendEmailFn = deps.sendEmail ?? sendTaskReminderEmail;
+
+	const errors: string[] = [];
+	const pushRes = await sendPushFn(userId, {
+		title: 'FocusFlow Test Alert',
+		body: 'Your Web Push notifications and sound chime are active.',
+		url: '/notifications',
+		tag: 'focusflow-test-alert'
+	});
+
+	let webPushStatus: NotificationLogDocument['webPushStatus'] = 'skipped';
+	if (pushRes.delivered > 0) {
+		webPushStatus = 'sent';
+	} else if (pushRes.attempted > 0 || pushRes.error) {
+		webPushStatus = 'failed';
+		if (pushRes.error) errors.push(`Push: ${pushRes.error}`);
+	}
+
+	let emailStatus: NotificationLogDocument['emailStatus'] = 'skipped';
+	if (recipientEmail) {
+		const emailRes = await sendEmailFn({
+			toEmail: recipientEmail,
+			taskId: 'test-alert',
+			taskTitle: 'FocusFlow Test Notification',
+			taskDescription:
+				'This test verified live Web Push, Gmail SMTP delivery, and real-time in-app alerts without adding any task to your schedule.',
+			priority: 'high',
+			status: 'in_progress',
+			deadlineAt: null,
+			timezone
+		});
+		if (emailRes.ok) {
+			emailStatus = 'sent';
+		} else {
+			emailStatus = 'failed';
+			errors.push(`Email: ${emailRes.error}`);
+		}
+	}
+
+	const doc: NotificationLogDocument = {
+		_id: crypto.randomUUID(),
+		userId,
+		taskId: 'test-alert',
+		reminderId: `test-${crypto.randomUUID()}`,
+		taskTitle: 'FocusFlow Test Alert',
+		recipientEmail,
+		webPushStatus,
+		webPushDeliveredCount: pushRes.delivered,
+		emailStatus,
+		errorSummary: errors.length > 0 ? errors.join(' | ').slice(0, 400) : null,
+		readAt: null,
+		createdAt: now
+	};
+
+	await db.collection<NotificationLogDocument>('notification_logs').insertOne(doc);
+	const dto = logDocToDto(doc);
+	emitUserLog(userId, dto);
+	return dto;
 }

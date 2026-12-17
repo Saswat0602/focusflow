@@ -6,6 +6,7 @@ import {
 	resolveReminderSpecs,
 	type TaskDto
 } from './task.ts';
+import { getFirstName, getTimeOfDayGreeting } from './local-datetime.ts';
 import {
 	bucketTasks,
 	clampClientTimestamp,
@@ -158,8 +159,26 @@ describe('timezone buckets & countdowns', () => {
 			urgency: 'soon',
 			remainingMs: 1_815_000
 		});
+		expect(formatCountdown('2026-12-19T14:15:00.000Z', nowMs, 'not_started')).toEqual({
+			label: '2d 4h 15m left',
+			isOverdue: false,
+			urgency: 'normal',
+			remainingMs: (2 * 86400 + 4 * 3600 + 15 * 60) * 1000
+		});
 		expect(formatCountdown('2026-12-17T09:50:00.000Z', nowMs, 'not_started').isOverdue).toBe(true);
 		expect(formatCountdown('2026-12-17T09:50:00.000Z', nowMs, 'completed').urgency).toBe('done');
+
+		expect(getFirstName('Saswat Ranjan')).toBe('Saswat');
+		expect(getFirstName('')).toBe('there');
+		expect(getTimeOfDayGreeting(Date.parse('2026-12-17T04:00:00.000Z'), 'Asia/Kolkata')).toBe(
+			'Good morning'
+		);
+		expect(getTimeOfDayGreeting(Date.parse('2026-12-17T08:00:00.000Z'), 'Asia/Kolkata')).toBe(
+			'Good afternoon'
+		);
+		expect(getTimeOfDayGreeting(Date.parse('2026-12-17T14:00:00.000Z'), 'Asia/Kolkata')).toBe(
+			'Good evening'
+		);
 
 		// Skew clamp: 1 hour into future gets clamped to +60s
 		const farFuture = new Date(nowMs + 3_600_000).toISOString();
