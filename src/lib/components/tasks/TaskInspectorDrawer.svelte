@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { attachModalBackHandler } from '#lib/client/modal-history.ts';
 	import {
 		TASK_HORIZONS,
 		TASK_PRIORITIES,
@@ -43,6 +44,11 @@
 
 	const inspected = $derived(tasks.inspectedTask);
 	const isOpen = $derived(tasks.inspectorOpen);
+
+	$effect(() => {
+		if (!isOpen) return;
+		return attachModalBackHandler(() => tasks.closeInspector());
+	});
 	const previewDeadlineIso = $derived(
 		deadlineDate ? localPartsToIso(deadlineDate, deadlineTime, preferences.timezone, 23, 59) : null
 	);

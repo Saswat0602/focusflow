@@ -12,6 +12,7 @@ export interface FocusFlowContext {
 	notifications: NotificationsStore;
 	install?: PwaInstallStore;
 	userName?: string;
+	requestSignOut?: () => void;
 }
 
 export const FOCUSFLOW_CTX_KEY = Symbol('focusflow-context');

@@ -1,10 +1,8 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import favicon from '#lib/assets/favicon.svg';
-	import { authClient } from '#lib/auth-client.ts';
-	import { wipeAllFocusFlowIdb } from '#lib/client/offline-queue.ts';
-	import { unsubscribeCurrentDevice } from '#lib/client/push-manager.ts';
 	import MobileInstallPrompt from '#lib/components/layout/MobileInstallPrompt.svelte';
+	import SignOutConfirmModal from '#lib/components/layout/SignOutConfirmModal.svelte';
 	import SyncConflictBanner from '#lib/components/tasks/SyncConflictBanner.svelte';
 	import TaskInspectorDrawer from '#lib/components/tasks/TaskInspectorDrawer.svelte';
 	import ToastStack from '#lib/components/tasks/ToastStack.svelte';
@@ -52,6 +50,9 @@
 		tasks,
 		notifications,
 		install,
+		requestSignOut: () => {
+			signOutConfirmOpen = true;
+		},
 		get userName() {
 			return data.user.name;
 		}
@@ -95,7 +96,7 @@
 	const weekActiveCount = $derived(tasks.buckets.metrics.week.active);
 	const monthActiveCount = $derived(tasks.buckets.metrics.month.active);
 
-	let signingOut = $state(false);
+	let signOutConfirmOpen = $state(false);
 
 	function handleToggleTheme() {
 		preferences.toggleTheme();
@@ -106,13 +107,8 @@
 		}).catch(() => undefined);
 	}
 
-	async function handleSignOut() {
-		if (signingOut) return;
-		signingOut = true;
-		await unsubscribeCurrentDevice();
-		await wipeAllFocusFlowIdb();
-		await authClient.signOut();
-		await goto(resolve('/login'));
+	function handleSignOutClick() {
+		signOutConfirmOpen = true;
 	}
 
 	function handleGlobalKeyDown(e: KeyboardEvent) {
@@ -360,8 +356,7 @@
 				</div>
 				<button
 					type="button"
-					onclick={handleSignOut}
-					disabled={signingOut}
+					onclick={handleSignOutClick}
 					class="rounded-md p-1.5 transition-colors hover:bg-black/5 dark:hover:bg-white/5"
 					style="color: var(--text-muted);"
 					title="Sign out"
@@ -482,4 +477,5 @@
 
 <MobileInstallPrompt />
 <TaskInspectorDrawer />
+<SignOutConfirmModal open={signOutConfirmOpen} onClose={() => (signOutConfirmOpen = false)} />
 <ToastStack />

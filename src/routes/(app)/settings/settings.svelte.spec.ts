@@ -223,5 +223,14 @@ describe('Settings +page.svelte', () => {
 		expect(layoutCheck.selectHeight).toBeGreaterThanOrEqual(34);
 		expect(layoutCheck.saveRight).toBeLessThanOrEqual(320);
 		expect(layoutCheck.selectRight).toBeLessThanOrEqual(320);
+
+		await page.getByRole('button', { name: 'Sign out' }).click();
+		await expect
+			.element(page.getByRole('heading', { name: 'Sign out of FocusFlow?' }))
+			.toBeVisible();
+		await page.getByRole('button', { name: 'Cancel' }).click();
+		await expect
+			.element(page.getByRole('heading', { name: 'Sign out of FocusFlow?' }))
+			.not.toBeInTheDocument();
 	});
 });

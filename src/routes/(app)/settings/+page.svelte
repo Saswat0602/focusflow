@@ -1,21 +1,18 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { authClient } from '#lib/auth-client.ts';
-	import { wipeAllFocusFlowIdb } from '#lib/client/offline-queue.ts';
-	import { unsubscribeCurrentDevice } from '#lib/client/push-manager.ts';
 	import PageHeader from '#lib/components/layout/PageHeader.svelte';
+	import SignOutConfirmModal from '#lib/components/layout/SignOutConfirmModal.svelte';
 	import SettingRow from '#lib/components/ui/SettingRow.svelte';
 	import SettingSection from '#lib/components/ui/SettingSection.svelte';
 	import type { SafeSessionDto } from '#lib/server/auth/session-presenter.ts';
 	import { getFocusFlowContext } from '#lib/stores/context.ts';
-	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import { CheckCircle2, Download, LogOut, Mail, RefreshCw, Trash2 } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	const { notifications, preferences, tasks, install } = getFocusFlowContext();
+	const { notifications, preferences, tasks, install, requestSignOut } = getFocusFlowContext();
+	let localSignOutOpen = $state(false);
 
 	let emailInput = $state('');
 	let pendingEmail = $state<string | null>(null);
@@ -228,11 +225,12 @@
 		}
 	}
 
-	async function handleSignOut() {
-		await unsubscribeCurrentDevice();
-		await wipeAllFocusFlowIdb();
-		await authClient.signOut();
-		await goto(resolve('/login'));
+	function handleSignOutClick() {
+		if (requestSignOut) {
+			requestSignOut();
+			return;
+		}
+		localSignOutOpen = true;
 	}
 </script>
 
@@ -247,7 +245,7 @@
 		{#snippet actions()}
 			<button
 				type="button"
-				onclick={handleSignOut}
+				onclick={handleSignOutClick}
 				class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-medium text-rose-500 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
 				style="border-color: var(--border);"
 			>
@@ -549,3 +547,7 @@
 		{/if}
 	</SettingSection>
 </div>
+
+{#if !requestSignOut}
+	<SignOutConfirmModal open={localSignOutOpen} onClose={() => (localSignOutOpen = false)} />
+{/if}

@@ -1,10 +1,16 @@
 <script lang="ts">
+	import { attachModalBackHandler } from '#lib/client/modal-history.ts';
 	import { formatZonedDateTime } from '#lib/domain/local-datetime.ts';
 	import { getFocusFlowContext } from '#lib/stores/context.ts';
 	import { resolve } from '$app/paths';
 	import { Bell, Mail, X } from '@lucide/svelte';
 
 	const { notifications, preferences, tasks } = getFocusFlowContext();
+
+	$effect(() => {
+		if (!notifications.popoverOpen) return;
+		return attachModalBackHandler(() => notifications.closePopover());
+	});
 
 	async function toggleSound() {
 		const next = !preferences.soundEnabled;

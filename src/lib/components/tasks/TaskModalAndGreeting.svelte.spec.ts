@@ -60,4 +60,22 @@ describe('PageHeader greeting & TaskInspectorDrawer modal', () => {
 		expect(payload?.description).toBe('Break down milestones and assign deadlines');
 		expect(payload?.horizon).toBe('week');
 	});
+
+	it('closes the open task modal when browser/mobile Back button fires popstate', async () => {
+		const ctx = buildContext(Date.parse('2026-12-17T08:00:00.000Z'));
+		ctx.tasks.openInspector(null, 'today', '2026-12-17', '');
+
+		await render(TaskInspectorDrawer, {
+			context: new Map([[FOCUSFLOW_CTX_KEY, ctx]])
+		});
+
+		await expect.element(page.getByRole('heading', { name: 'Create Task' })).toBeVisible();
+
+		window.history.back();
+
+		await expect
+			.element(page.getByRole('heading', { name: 'Create Task' }))
+			.not.toBeInTheDocument();
+		expect(ctx.tasks.inspectorOpen).toBe(false);
+	});
 });
