@@ -1,8 +1,10 @@
 <script lang="ts">
 	import favicon from '#lib/assets/favicon.svg';
 	import { authClient } from '#lib/auth-client.ts';
+	import { wipeAllFocusFlowIdb } from '#lib/client/offline-queue.ts';
 	import { unsubscribeCurrentDevice } from '#lib/client/push-manager.ts';
 	import NotificationPopover from '#lib/components/notifications/NotificationPopover.svelte';
+	import SyncConflictBanner from '#lib/components/tasks/SyncConflictBanner.svelte';
 	import TaskInspectorDrawer from '#lib/components/tasks/TaskInspectorDrawer.svelte';
 	import ToastStack from '#lib/components/tasks/ToastStack.svelte';
 	import { ClockStore } from '#lib/stores/clock.svelte.ts';
@@ -35,6 +37,7 @@
 	const tasks = new TasksStore({
 		initialTasks: data.initialTasks,
 		dbUnavailable: data.dbUnavailable,
+		userId: data.user.id,
 		clock,
 		prefs: preferences
 	});
@@ -47,15 +50,16 @@
 		preferences.applyThemeToDom();
 		preferences.syncDetectedTimezone();
 		notifications.start();
+		void tasks.startOfflineSync(data.user.id);
 		return () => {
 			clock.stop();
 			notifications.stop();
+			tasks.stopOfflineSync();
 		};
 	});
 
 	$effect(() => {
-		tasks.replaceAll(data.initialTasks);
-		tasks.dbUnavailable = data.dbUnavailable;
+		void tasks.applyServerTasks(data.initialTasks, data.dbUnavailable);
 	});
 
 	const currentPath = $derived(page.url.pathname);
@@ -85,6 +89,7 @@
 		if (signingOut) return;
 		signingOut = true;
 		await unsubscribeCurrentDevice();
+		await wipeAllFocusFlowIdb();
 		await authClient.signOut();
 		await goto(resolve('/login'));
 	}
@@ -386,48 +391,7 @@
 			</div>
 		</header>
 
-		{#if tasks.dbUnavailable}
-			<div class="mx-auto mt-4 w-full max-w-[1120px] px-4 sm:px-6 md:px-8">
-				<div
-					class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-[12.5px] text-amber-400"
-				>
-					Database connection could not be reached. Ensure MongoDB Atlas Network Access allows this
-					IP.
-				</div>
-			</div>
-		{/if}
-
-		{#if tasks.conflict}
-			<div class="mx-auto mt-4 w-full max-w-[1120px] px-4 sm:px-6 md:px-8">
-				<div
-					class="surface-card flex flex-wrap items-center justify-between gap-3 rounded-xl border-amber-500/40 px-4 py-3"
-				>
-					<div class="text-[12.5px]">
-						<strong class="font-semibold">Sync Conflict:</strong>
-						<span style="color: var(--text-secondary);">
-							"{tasks.conflict.serverTask.title}" was updated on another device.
-						</span>
-					</div>
-					<div class="flex items-center gap-2">
-						<button
-							type="button"
-							onclick={() => tasks.resolveConflictAcceptServer()}
-							class="rounded-lg px-3 py-1.5 text-[12px] font-medium"
-							style="background-color: var(--bg-subtle);"
-						>
-							Use Server
-						</button>
-						<button
-							type="button"
-							onclick={() => tasks.resolveConflictKeepMine()}
-							class="rounded-lg bg-indigo-600 px-3 py-1.5 text-[12px] font-medium text-white hover:bg-indigo-500"
-						>
-							Keep Mine
-						</button>
-					</div>
-				</div>
-			</div>
-		{/if}
+		<SyncConflictBanner />
 
 		<main class="mx-auto w-full max-w-[1120px] flex-1 px-4 py-6 sm:px-6 md:px-8 md:py-7">
 			{@render children()}

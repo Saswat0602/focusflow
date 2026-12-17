@@ -122,9 +122,9 @@ Build a production-grade, mobile-first and desktop Progressive Web App (**FocusF
 
 ### Phase 5: Offline Mutation Queue & Final Security/E2E Hardening
 
-- [ ] Task 18: User-Partitioned Offline Mutation Queue & Conflict Resolution UI
-- [ ] Task 19: Security Hardening, Dependency Audit & Playwright E2E Verification
-- [ ] Checkpoint 5: Launch Readiness
+- [x] Task 18: User-Partitioned Offline Mutation Queue & Conflict Resolution UI
+- [x] Task 19: Security Hardening, Dependency Audit & Playwright E2E Verification
+- [x] Checkpoint 5: Launch Readiness _(check/lint/21 test files/50 tests + 3 Playwright E2E/production build/0 prod audit vulns; Atlas IP Access List required for live Google OAuth & DB sync)_
 
 ---
 

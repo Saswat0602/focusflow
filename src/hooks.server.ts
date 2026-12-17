@@ -44,6 +44,26 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const isAuthRoute = pathname === '/api/auth' || pathname.startsWith('/api/auth/');
 	const isCronRoute = pathname === '/api/cron' || pathname.startsWith('/api/cron/');
 
+	if (isCronRoute) {
+		const res = await resolve(event);
+		return withSecurityHeaders(res, { noStore: true });
+	}
+
+	const cookieHeader = event.request.headers.get('cookie') ?? '';
+	const hasSessionCookie = cookieHeader.includes('better-auth');
+
+	if (!isAuthRoute && !hasSessionCookie) {
+		if (isApiRoute) {
+			const unauthorized = new Response(JSON.stringify({ error: 'Unauthorized' }), {
+				status: 401,
+				headers: { 'Content-Type': 'application/json' }
+			});
+			return withSecurityHeaders(unauthorized, { noStore: true });
+		}
+		const response = await resolve(event);
+		return withSecurityHeaders(response);
+	}
+
 	const auth = await getAuth();
 	const sessionResult = await auth.api.getSession({
 		headers: event.request.headers
