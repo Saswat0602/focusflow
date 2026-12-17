@@ -54,192 +54,152 @@
 	function handleClearLogs() {
 		void notifications.clearLogs();
 	}
-
-	function statusPillClass(state: string): string {
-		if (state === 'sent') return 'bg-emerald-500/15 text-emerald-500 dark:text-emerald-400';
-		if (state === 'failed') return 'bg-rose-500/15 text-rose-500 dark:text-rose-400';
-		return 'bg-black/5 text-gray-500 dark:bg-white/5 dark:text-gray-400';
-	}
 </script>
 
-<PageHeader sectionLabel="Notifications">
-	{#snippet subtitle()}
-		<span>
-			Web Push, Gmail SMTP delivery logs, and real-time alert controls ({notifications.logs.length}
-			recorded).
-		</span>
-	{/snippet}
+<div class="mx-auto max-w-3xl space-y-6 pb-8 sm:pb-6">
+	<PageHeader sectionLabel="Notifications">
+		{#snippet subtitle()}
+			<span>Web Push, Gmail SMTP delivery history, and alert controls.</span>
+		{/snippet}
 
-	{#snippet actions()}
-		<button
-			type="button"
-			disabled={notifications.isTesting}
-			onclick={handleTestAlert}
-			class="rounded-lg bg-indigo-600 px-3.5 py-2 text-[12.5px] font-medium text-white tabular-nums transition-colors hover:bg-indigo-500 disabled:opacity-60"
-		>
-			{notifications.testCountdown > 0
-				? `Firing in ${notifications.testCountdown}s...`
-				: notifications.testDispatching
-					? 'Sending...'
-					: notifications.testStarting
-						? 'Preparing...'
-						: 'Test 5s Alert'}
-		</button>
-		<button
-			type="button"
-			onclick={handleRefreshLogs}
-			class="surface-card inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[12.5px] font-medium transition-colors hover:border-indigo-500/40"
-			style="color: var(--text-secondary);"
-		>
-			<RefreshCw class="h-3.5 w-3.5" />
-			<span>Refresh</span>
-		</button>
-		{#if notifications.logs.length > 0}
+		{#snippet actions()}
 			<button
 				type="button"
-				onclick={handleClearLogs}
-				class="surface-card inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[12.5px] font-medium text-rose-500 transition-colors hover:border-rose-500/40 dark:text-rose-400"
+				disabled={notifications.isTesting}
+				onclick={handleTestAlert}
+				class="rounded-lg bg-indigo-600 px-3.5 py-2 text-[12.5px] font-medium text-white tabular-nums transition-colors hover:bg-indigo-500 disabled:opacity-60"
 			>
-				<Trash2 class="h-3.5 w-3.5" />
-				<span>Clear</span>
+				{notifications.testCountdown > 0
+					? `Firing in ${notifications.testCountdown}s...`
+					: notifications.testDispatching
+						? 'Sending...'
+						: notifications.testStarting
+							? 'Preparing...'
+							: 'Test 5s Alert'}
 			</button>
-		{/if}
-	{/snippet}
-</PageHeader>
-
-<div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-	<!-- Web Push Device Card -->
-	<div class="surface-card flex flex-col justify-between gap-3 rounded-xl p-4 sm:p-5">
-		<div class="flex items-start justify-between gap-3">
-			<div class="flex items-start gap-3">
-				<span
-					class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-500 dark:text-indigo-400"
-				>
-					<Bell class="h-4 w-4" />
-				</span>
-				<div>
-					<div class="text-[13.5px] font-semibold">Browser Web Push</div>
-					<p class="mt-0.5 text-[12px]" style="color: var(--text-secondary);">
-						{#if notifications.iosNeedsInstall}
-							On iOS, tap Share → Add to Home Screen first to enable background push.
-						{:else if notifications.pushStatus === 'granted'}
-							Active on {notifications.devices.length} registered device{notifications.devices
-								.length === 1
-								? ''
-								: 's'}.
-						{:else if notifications.pushStatus === 'denied'}
-							Notifications are blocked in your browser site permissions.
-						{:else if notifications.pushStatus === 'unsupported'}
-							Web Push is not supported in this browser environment.
-						{:else}
-							Enable push notifications to receive alerts even when closed.
-						{/if}
-					</p>
-				</div>
-			</div>
-
 			<button
 				type="button"
-				disabled={notifications.pushStatus === 'granted' ||
-					notifications.pushStatus === 'denied' ||
-					notifications.pushStatus === 'unsupported'}
-				onclick={handleEnablePush}
-				class="shrink-0 rounded-lg px-3 py-1.5 text-[12px] font-medium transition-colors {notifications.pushStatus ===
-				'granted'
-					? 'bg-emerald-500/15 text-emerald-500 dark:text-emerald-400'
-					: notifications.pushStatus === 'denied'
-						? 'bg-rose-500/15 text-rose-500 dark:text-rose-400'
-						: 'bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-50'}"
-			>
-				{notifications.pushStatus === 'granted'
-					? 'Active'
-					: notifications.pushStatus === 'denied'
-						? 'Blocked'
-						: 'Enable'}
-			</button>
-		</div>
-	</div>
-
-	<!-- Email & Chime Card -->
-	<div class="surface-card flex flex-col justify-between gap-3 rounded-xl p-4 sm:p-5">
-		<div class="flex items-start justify-between gap-3">
-			<div class="flex min-w-0 items-start gap-3">
-				<span
-					class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-500 dark:text-indigo-400"
-				>
-					<Mail class="h-4 w-4" />
-				</span>
-				<div class="min-w-0">
-					<div class="text-[13.5px] font-semibold">Email &amp; Alert Chime</div>
-					<p class="mt-0.5 truncate text-[12px]" style="color: var(--text-secondary);">
-						{preferences.notificationEmail || 'No email configured'}
-					</p>
-				</div>
-			</div>
-
-			<a
-				href={resolve('/(app)/settings')}
-				class="shrink-0 rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-indigo-500 hover:bg-indigo-500/10 dark:text-indigo-400"
-			>
-				Configure
-			</a>
-		</div>
-
-		<div class="hairline-t flex items-center justify-between pt-2.5">
-			<span
-				class="inline-flex items-center gap-1.5 text-[12px]"
+				onclick={handleRefreshLogs}
+				class="surface-card inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[12.5px] font-medium transition-colors hover:border-indigo-500/40"
 				style="color: var(--text-secondary);"
 			>
-				<Volume2 class="h-3.5 w-3.5" />
-				<span>In-App Alert Chime</span>
-			</span>
-			<button
-				type="button"
-				role="switch"
-				aria-checked={preferences.soundEnabled}
-				onclick={toggleSound}
-				class="rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors {preferences.soundEnabled
-					? 'bg-emerald-500/15 text-emerald-500 dark:text-emerald-400'
-					: 'bg-black/5 dark:bg-white/10'}"
-				style={preferences.soundEnabled ? '' : 'color: var(--text-muted);'}
-			>
-				{preferences.soundEnabled ? 'Sound On' : 'Muted'}
+				<RefreshCw class="h-3.5 w-3.5" />
+				<span>Refresh</span>
 			</button>
+			{#if notifications.logs.length > 0}
+				<button
+					type="button"
+					onclick={handleClearLogs}
+					class="surface-card inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[12.5px] font-medium text-rose-500 transition-colors hover:border-rose-500/40 dark:text-rose-400"
+				>
+					<Trash2 class="h-3.5 w-3.5" />
+					<span>Clear</span>
+				</button>
+			{/if}
+		{/snippet}
+	</PageHeader>
+
+	<!-- Flat Hairline-Divided Alert Status Strip (No Card Clutter) -->
+	<div class="hairline-t hairline-b hairline-divide">
+		<div class="flex flex-col justify-between gap-2.5 py-3.5 sm:flex-row sm:items-center">
+			<div class="flex items-center gap-2.5">
+				<Bell class="h-4 w-4 shrink-0" style="color: var(--text-muted);" />
+				<div class="min-w-0">
+					<span class="text-[13.5px] font-medium">Browser Web Push</span>
+					<span class="mx-1.5 text-[12px]" style="color: var(--text-muted);">·</span>
+					<span class="text-[12.5px]" style="color: var(--text-secondary);">
+						{#if notifications.iosNeedsInstall}
+							Install to Home Screen on iOS to enable
+						{:else if notifications.pushStatus === 'granted'}
+							Active on {notifications.devices.length} device{notifications.devices.length === 1
+								? ''
+								: 's'}
+						{:else if notifications.pushStatus === 'denied'}
+							Blocked in browser permissions
+						{:else if notifications.pushStatus === 'unsupported'}
+							Unsupported in this browser
+						{:else}
+							Not enabled on this browser
+						{/if}
+					</span>
+				</div>
+			</div>
+
+			{#if notifications.pushStatus !== 'granted'}
+				<button
+					type="button"
+					disabled={notifications.pushStatus === 'denied' ||
+						notifications.pushStatus === 'unsupported'}
+					onclick={handleEnablePush}
+					class="self-start rounded-lg bg-indigo-600 px-3 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50 sm:self-center"
+				>
+					{notifications.pushStatus === 'denied' ? 'Blocked' : 'Enable Push'}
+				</button>
+			{/if}
+		</div>
+
+		<div class="flex flex-wrap items-center justify-between gap-3 py-3.5">
+			<div class="flex min-w-0 items-center gap-2.5">
+				<Mail class="h-4 w-4 shrink-0" style="color: var(--text-muted);" />
+				<div class="min-w-0 truncate text-[13px]" style="color: var(--text-secondary);">
+					<span class="font-medium" style="color: var(--text-primary);">Email &amp; Chime</span>
+					<span class="mx-1.5" style="color: var(--text-muted);">·</span>
+					<span>{preferences.notificationEmail || 'Not configured'}</span>
+				</div>
+			</div>
+
+			<div class="flex items-center gap-3">
+				<button
+					type="button"
+					role="switch"
+					aria-checked={preferences.soundEnabled}
+					onclick={toggleSound}
+					class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-medium transition-colors"
+					style="border-color: var(--border); color: var(--text-secondary);"
+				>
+					<Volume2 class="h-3.5 w-3.5" />
+					<span>{preferences.soundEnabled ? 'Chime On' : 'Chime Muted'}</span>
+				</button>
+				<a
+					href={resolve('/(app)/settings')}
+					class="text-[12.5px] font-medium text-indigo-500 hover:underline dark:text-indigo-400"
+				>
+					Configure
+				</a>
+			</div>
 		</div>
 	</div>
-</div>
 
-<!-- Filter Tabs -->
-<div class="mb-4 flex items-center justify-between gap-3">
-	<div class="flex gap-1 rounded-lg p-1" style="background-color: var(--bg-subtle);">
-		{#each [['all', 'All'], ['push', 'Web Push'], ['email', 'Email'], ['failed', 'Failed']] as const as [key, label] (key)}
-			<button
-				type="button"
-				onclick={() => (filter = key)}
-				class="rounded-md border px-3 py-1.5 text-[12px] font-medium transition-colors duration-150 {filter ===
-				key
-					? 'surface-card text-indigo-500 dark:text-indigo-400'
-					: 'border-transparent'}"
-				style={filter === key ? '' : 'color: var(--text-secondary);'}
-			>
-				{label}
-			</button>
-		{/each}
+	<!-- Clean Underline Filter Tabs -->
+	<div class="hairline-b flex items-center justify-between gap-3">
+		<div class="flex gap-1">
+			{#each [['all', 'All'], ['push', 'Web Push'], ['email', 'Email'], ['failed', 'Failed']] as const as [key, label] (key)}
+				<button
+					type="button"
+					onclick={() => (filter = key)}
+					class="border-b-2 px-3 py-2 text-[12.5px] font-medium transition-colors duration-150 {filter ===
+					key
+						? 'border-indigo-500 text-indigo-500 dark:text-indigo-400'
+						: 'border-transparent'}"
+					style={filter === key ? '' : 'color: var(--text-muted);'}
+				>
+					{label}
+				</button>
+			{/each}
+		</div>
+
+		<span
+			class="hidden items-center gap-1 text-[12px] sm:inline-flex"
+			style="color: var(--text-muted);"
+		>
+			<CheckCheck class="h-3.5 w-3.5" />
+			<span>All caught up</span>
+		</span>
 	</div>
 
-	<span
-		class="hidden items-center gap-1 text-[12px] sm:inline-flex"
-		style="color: var(--text-muted);"
-	>
-		<CheckCheck class="h-3.5 w-3.5" />
-		<span>All caught up</span>
-	</span>
-</div>
-
-<!-- Logs Feed -->
-<div class="surface-card rounded-xl p-4 sm:p-5">
+	<!-- Clean Flat Delivery History -->
 	{#if filteredLogs.length === 0}
-		<div class="py-10 text-center">
+		<div class="py-12 text-center">
 			<p class="text-[13.5px] font-medium">No notifications recorded</p>
 			<p class="mt-1 text-[12.5px]" style="color: var(--text-muted);">
 				Scheduled reminders and Test 5s Alert deliveries will appear here cleanly without adding any
@@ -247,52 +207,46 @@
 			</p>
 		</div>
 	{:else}
-		<div class="divide-y" style="border-color: var(--border-subtle);">
+		<div class="hairline-divide" data-log-feed>
 			{#each filteredLogs as log (log.id)}
 				<div
-					class="flex flex-col justify-between gap-2 py-3.5 first:pt-1 last:pb-1 sm:flex-row sm:items-center"
+					class="flex flex-col justify-between gap-1.5 py-3.5 sm:flex-row sm:items-center sm:gap-4"
 				>
 					<div class="min-w-0 flex-1">
-						<div class="flex flex-wrap items-center gap-2">
+						<div class="flex flex-wrap items-baseline gap-2">
 							<span class="truncate text-[13.5px] font-medium">{log.taskTitle}</span>
 							{#if log.taskId === 'test-alert'}
-								<span
-									class="rounded-full px-2 py-0.5 text-[10.5px] font-medium"
-									style="background-color: var(--accent-soft); color: var(--accent);"
-								>
-									Test Alert
-								</span>
+								<span class="text-[11.5px]" style="color: var(--text-muted);">· Test</span>
 							{/if}
 						</div>
 
-						<div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-							<span class="rounded-md px-2 py-0.5 font-medium {statusPillClass(log.webPushStatus)}">
-								Push: {log.webPushStatus}
-							</span>
-							<span class="rounded-md px-2 py-0.5 font-medium {statusPillClass(log.emailStatus)}">
-								Email: {log.emailStatus}{log.recipientEmail ? ` (${log.recipientEmail})` : ''}
-							</span>
-							<span class="tabular-nums" style="color: var(--text-muted);">
-								{formatZonedDateTime(log.createdAt, preferences.timezone)}
-							</span>
-						</div>
-
-						{#if log.errorSummary}
-							<p class="mt-1 text-[11.5px] text-rose-500 dark:text-rose-400">
-								{log.errorSummary}
+						{#if log.webPushStatus === 'failed' || log.emailStatus === 'failed' || log.errorSummary}
+							<p class="mt-1 text-[12px] text-rose-500 dark:text-rose-400">
+								{log.errorSummary ||
+									[
+										log.webPushStatus === 'failed' ? 'Push failed' : '',
+										log.emailStatus === 'failed' ? 'Email failed' : ''
+									]
+										.filter(Boolean)
+										.join(' · ')}
 							</p>
 						{/if}
 					</div>
 
-					{#if log.taskId !== 'test-alert'}
-						<a
-							href={resolve('/(app)/today')}
-							class="inline-flex shrink-0 items-center gap-1 self-start rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-indigo-500 hover:bg-indigo-500/10 sm:self-center dark:text-indigo-400"
-						>
-							<span>View Tasks</span>
-							<ExternalLink class="h-3 w-3" />
-						</a>
-					{/if}
+					<div class="flex shrink-0 items-center gap-3">
+						<span class="text-[12px] tabular-nums" style="color: var(--text-muted);">
+							{formatZonedDateTime(log.createdAt, preferences.timezone)}
+						</span>
+						{#if log.taskId !== 'test-alert'}
+							<a
+								href={resolve('/(app)/today')}
+								class="inline-flex items-center gap-1 text-[12px] font-medium text-indigo-500 hover:underline dark:text-indigo-400"
+							>
+								<span>View</span>
+								<ExternalLink class="h-3 w-3" />
+							</a>
+						{/if}
+					</div>
 				</div>
 			{/each}
 		</div>

@@ -26,10 +26,7 @@
 		{/if}
 	</div>
 
-	<div
-		class="hairline-t divide-y"
-		style="border-color: var(--border-subtle); --tw-divide-opacity: 1;"
-	>
+	<div class="hairline-t hairline-divide">
 		{@render children()}
 	</div>
 </section>

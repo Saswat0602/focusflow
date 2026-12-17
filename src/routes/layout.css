@@ -39,8 +39,14 @@ html.dark {
 }
 
 html {
-	scrollbar-gutter: stable;
 	-webkit-tap-highlight-color: transparent;
+	overflow-x: clip;
+}
+
+@media (min-width: 768px) {
+	html {
+		scrollbar-gutter: stable;
+	}
 }
 
 body {
@@ -76,6 +82,10 @@ body {
 
 .hairline-r {
 	border-right: 1px solid var(--border);
+}
+
+.hairline-divide > * + * {
+	border-top: 1px solid var(--border-subtle);
 }
 
 .pb-safe {

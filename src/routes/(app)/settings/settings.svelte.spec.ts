@@ -12,8 +12,9 @@ import type { PageProps } from './$types';
 import SettingsPage from './+page.svelte';
 
 describe('Settings +page.svelte', () => {
-	afterEach(() => {
+	afterEach(async () => {
 		vi.restoreAllMocks();
+		await page.viewport(1280, 800);
 	});
 
 	it('fetches /api/account/sessions exactly once without looping and renders Install button', async () => {
@@ -100,8 +101,8 @@ describe('Settings +page.svelte', () => {
 		expect(sessionCalls).toHaveLength(1);
 	});
 
-	it('renders cleanly at 390x844 mobile viewport with zero horizontal overflow and readable device labels', async () => {
-		await page.viewport(390, 844);
+	it('renders cleanly on 320px mobile viewport without Time & Schedule fields and with compact controls', async () => {
+		await page.viewport(320, 906);
 		vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
 			const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 			if (url.includes('/api/account/sessions')) {
@@ -194,17 +195,21 @@ describe('Settings +page.svelte', () => {
 		await expect.element(page.getByText('Chrome · Linux')).toBeVisible();
 		await expect.element(page.getByRole('button', { name: 'Save Preferences' })).toBeVisible();
 
+		expect(document.body.textContent).not.toContain('Time & Schedule');
+		expect(document.body.textContent).not.toContain('Active timezone');
+
 		const layoutCheck = await vi.waitFor(() => {
 			const overflow = document.documentElement.scrollWidth > window.innerWidth;
 			const saveBtn = document.querySelector('button[type="submit"]');
 			const saveRect = saveBtn?.getBoundingClientRect();
-			const selectEl = document.querySelector('select#pref-tz');
+			const selectEl = document.querySelector('select#pref-offset');
 			const selectRect = selectEl?.getBoundingClientRect();
 			if (!saveRect || !selectRect) throw new Error('Controls not mounted');
 			return {
 				overflow,
 				scrollWidth: document.documentElement.scrollWidth,
 				innerWidth: window.innerWidth,
+				saveWidth: saveRect.width,
 				saveHeight: saveRect.height,
 				saveRight: saveRect.right,
 				selectHeight: selectRect.height,
@@ -213,9 +218,10 @@ describe('Settings +page.svelte', () => {
 		});
 
 		expect(layoutCheck.overflow).toBe(false);
-		expect(layoutCheck.saveHeight).toBeGreaterThanOrEqual(42);
-		expect(layoutCheck.selectHeight).toBeGreaterThanOrEqual(40);
-		expect(layoutCheck.saveRight).toBeLessThanOrEqual(390);
-		expect(layoutCheck.selectRight).toBeLessThanOrEqual(390);
+		expect(layoutCheck.saveHeight).toBeLessThanOrEqual(42);
+		expect(layoutCheck.saveWidth).toBeLessThan(260);
+		expect(layoutCheck.selectHeight).toBeGreaterThanOrEqual(34);
+		expect(layoutCheck.saveRight).toBeLessThanOrEqual(320);
+		expect(layoutCheck.selectRight).toBeLessThanOrEqual(320);
 	});
 });

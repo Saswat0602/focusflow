@@ -136,7 +136,7 @@
 
 <div class="grid grid-cols-1 items-start gap-5 sm:gap-6 lg:grid-cols-12">
 	<!-- Left (7 cols): Monthly Milestones -->
-	<div class="space-y-4 lg:col-span-7">
+	<div class="min-w-0 space-y-4 lg:col-span-7">
 		<div class="surface-card rounded-xl p-4 sm:p-5">
 			<div class="mb-2 flex items-center justify-between">
 				<h2 class="text-[14px] font-semibold tracking-[-0.01em]">
@@ -186,7 +186,7 @@
 	</div>
 
 	<!-- Right (5 cols): Interactive Mon-Sun Calendar -->
-	<div class="surface-card rounded-xl p-4 sm:p-5 lg:col-span-5">
+	<div class="surface-card min-w-0 rounded-xl p-4 sm:p-5 lg:col-span-5">
 		<div class="mb-2 grid grid-cols-7 gap-1 text-center">
 			{#each ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as dayLabel, idx (idx)}
 				<div class="py-1 text-[11px] font-medium" style="color: var(--text-muted);">

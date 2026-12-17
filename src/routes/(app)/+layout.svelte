@@ -153,7 +153,7 @@
 
 <svelte:window onkeydown={handleGlobalKeyDown} />
 
-<div class="flex min-h-screen">
+<div class="flex min-h-screen w-full overflow-x-clip">
 	<!-- Desktop Left Sidebar (248px) -->
 	<aside
 		class="hairline-r fixed inset-y-0 left-0 z-30 hidden w-[248px] shrink-0 select-none md:flex md:flex-col"
@@ -374,7 +374,7 @@
 	</aside>
 
 	<!-- Main Workspace -->
-	<div class="flex min-h-screen flex-1 flex-col pb-20 md:ml-[248px] md:pb-0">
+	<div class="flex min-h-screen min-w-0 flex-1 flex-col pb-20 md:ml-[248px] md:pb-0">
 		<!-- Mobile Sticky Top Bar -->
 		<header
 			class="hairline-b sticky top-0 z-20 flex items-center justify-between px-4 py-3 backdrop-blur-md md:hidden"
@@ -434,7 +434,7 @@
 
 		<SyncConflictBanner />
 
-		<main class="mx-auto w-full max-w-[1120px] flex-1 px-4 py-6 sm:px-6 md:px-8 md:py-7">
+		<main class="mx-auto w-full max-w-[1120px] min-w-0 flex-1 px-4 py-6 sm:px-6 md:px-8 md:py-7">
 			{@render children()}
 		</main>
 	</div>

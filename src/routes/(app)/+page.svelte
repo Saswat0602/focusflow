@@ -60,7 +60,7 @@
 	{/snippet}
 
 	{#snippet actions()}
-		<div class="relative w-full min-w-[180px] flex-1 sm:w-56 sm:flex-initial">
+		<div class="relative min-w-0 flex-1 basis-36 sm:w-56 sm:flex-initial sm:basis-auto">
 			<Search
 				class="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2"
 				style="color: var(--text-muted);"
@@ -115,7 +115,7 @@
 <div class="mb-5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
 	<a
 		href={resolve('/(app)/today')}
-		class="surface-card rounded-xl p-4 text-left transition-colors hover:border-indigo-500/40"
+		class="surface-card min-w-0 rounded-xl p-4 text-left transition-colors hover:border-indigo-500/40"
 	>
 		<div class="mb-2.5 flex items-center justify-between">
 			<span class="text-[12.5px] font-medium" style="color: var(--text-secondary);">Today</span>
@@ -139,7 +139,7 @@
 
 	<a
 		href={resolve('/(app)/week')}
-		class="surface-card rounded-xl p-4 text-left transition-colors hover:border-indigo-500/40"
+		class="surface-card min-w-0 rounded-xl p-4 text-left transition-colors hover:border-indigo-500/40"
 	>
 		<div class="mb-2.5 flex items-center justify-between">
 			<span class="text-[12.5px] font-medium" style="color: var(--text-secondary);">This Week</span>
@@ -163,7 +163,7 @@
 
 	<a
 		href={resolve('/(app)/month')}
-		class="surface-card rounded-xl p-4 text-left transition-colors hover:border-indigo-500/40"
+		class="surface-card min-w-0 rounded-xl p-4 text-left transition-colors hover:border-indigo-500/40"
 	>
 		<div class="mb-2.5 flex items-center justify-between">
 			<span class="text-[12.5px] font-medium" style="color: var(--text-secondary);">
@@ -199,7 +199,7 @@
 <!-- Balanced 2-Column Content Grid -->
 <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
 	<!-- Left Column: Today's Focus -->
-	<section class="surface-card rounded-xl p-4 sm:p-5 lg:col-span-7">
+	<section class="surface-card min-w-0 rounded-xl p-4 sm:p-5 lg:col-span-7">
 		<div class="mb-3 flex items-center justify-between">
 			<h2 class="text-[14px] font-semibold tracking-[-0.01em]">Today's Focus</h2>
 			<a
@@ -266,7 +266,7 @@
 	</section>
 
 	<!-- Right Column: Weekly, Monthly & Next Reminder -->
-	<div class="space-y-4 lg:col-span-5">
+	<div class="min-w-0 space-y-4 lg:col-span-5">
 		<section class="surface-card rounded-xl p-4">
 			<div class="mb-2 flex items-center justify-between">
 				<a
