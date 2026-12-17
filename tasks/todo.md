@@ -138,14 +138,14 @@
 
 **Acceptance criteria:**
 
-- [ ] `bucketTasks()` produces identical counts and lists across Overview, Today, Week, Month, and sidebar navigation in the user's IANA timezone.
-- [ ] 4-state status transitions accurately preserve `loggedSeconds` on pause/complete, accept bounded offline timestamps, cancel pending reminders on completion, and re-arm only future (`triggerAt > now`) reminders on reopen.
-- [ ] Recurring calculation uses `recurrenceAnchor` (`localTime`, `dayOfMonth`, `weekday`) so month-end and DST transitions never drift.
+- [x] `bucketTasks()` produces identical counts and lists across Overview, Today, Week, Month, and sidebar navigation in the user's IANA timezone.
+- [x] 4-state status transitions accurately preserve `loggedSeconds` on pause/complete, accept bounded offline timestamps, cancel pending reminders on completion, and re-arm only future (`triggerAt > now`) reminders on reopen.
+- [x] Recurring calculation uses `recurrenceAnchor` (`localTime`, `dayOfMonth`, `weekday`) so month-end and DST transitions never drift.
 
 **Verification:**
 
-- [ ] Tests pass: `npm test` (`src/lib/domain/task.spec.ts`)
-- [ ] Typecheck passes: `npm run check`
+- [x] Tests pass: `npm test` (`src/lib/domain/task.spec.ts`)
+- [x] Typecheck passes: `npm run check`
 
 **Dependencies:** Task 1
 
@@ -166,14 +166,14 @@
 
 **Acceptance criteria:**
 
-- [ ] Every query scopes by `{ _id, userId, deletedAt: null }` (except explicit restore) and escapes regex characters safely.
-- [ ] Re-completing a reopened recurring task checks `spawnedNextTaskId` cleanly without duplicate spawns or `E11000` crashes.
-- [ ] Task updates synchronize `task_reminders` without touching pending/sent lock integrity or falsely triggering `409` from background reminder dispatches.
+- [x] Every query scopes by `{ _id, userId, deletedAt: null }` (except explicit restore) and escapes regex characters safely.
+- [x] Re-completing a reopened recurring task checks `spawnedNextTaskId` cleanly without duplicate spawns or `E11000` crashes.
+- [x] Task updates synchronize `task_reminders` without touching pending/sent lock integrity or falsely triggering `409` from background reminder dispatches.
 
 **Verification:**
 
-- [ ] Tests pass: `npm test` (`src/lib/server/tasks/task-repository.spec.ts`)
-- [ ] Typecheck passes: `npm run check`
+- [x] Tests pass: `npm test` (`src/lib/server/tasks/task-repository.spec.ts`)
+- [x] Typecheck passes: `npm run check`
 
 **Dependencies:** Task 2, Task 5
 
@@ -192,15 +192,15 @@
 
 **Acceptance criteria:**
 
-- [ ] Unauthenticated requests return `401`; invalid `[id]`/payload returns `400`/`422`; stale version returns `409` with latest server task for merge.
-- [ ] IP + `userId` TTL rate limiter bounds memory growth and protects all API endpoints.
-- [ ] Errors sanitize internal MongoDB/stack details.
+- [x] Unauthenticated requests return `401`; invalid `[id]`/payload returns `400`/`422`; stale version returns `409` with latest server task for merge.
+- [x] IP + `userId` TTL rate limiter bounds memory growth and protects all API endpoints.
+- [x] Errors sanitize internal MongoDB/stack details.
 
 **Verification:**
 
-- [ ] Tests pass: `npm test` (`src/routes/api/tasks/tasks-api.spec.ts`)
-- [ ] Typecheck passes: `npm run check`
-- [ ] Lint passes: `npm run lint`
+- [x] Tests pass: `npm test` (`src/routes/api/tasks/tasks-api.spec.ts`)
+- [x] Typecheck passes: `npm run check`
+- [x] Lint passes: `npm run lint`
 
 **Dependencies:** Task 3, Task 6
 
@@ -219,8 +219,8 @@
 
 ### Checkpoint 2: Domain & Task API Verification
 
-- [ ] `npm test && npm run check && npm run lint && npm run build` pass
-- [ ] Pure domain + repository + API tests verify zero bucket/timer/recurrence mismatch and safe OCC/idempotency
+- [x] `npm test && npm run check && npm run lint && npm run build` pass
+- [x] Pure domain + repository + API tests verify zero bucket/timer/recurrence mismatch and safe OCC/idempotency
 
 ---
 

@@ -97,10 +97,10 @@ Build a production-grade, mobile-first and desktop Progressive Web App (**FocusF
 
 ### Phase 2: Domain Model, Pure Timezone/Timer Logic & Task CRUD
 
-- [ ] Task 5: Domain Schemas, 4-State Status Machine & Timezone Bucket Logic
-- [ ] Task 6: Task Repository, Reminders Sync & MongoDB Atomic Operations
-- [ ] Task 7: Task REST API Endpoints with Validation, Idempotency & Rate Limiting
-- [ ] Checkpoint 2: Domain & Task API Verification
+- [x] Task 5: Domain Schemas, 4-State Status Machine & Timezone Bucket Logic
+- [x] Task 6: Task Repository, Reminders Sync & MongoDB Atomic Operations
+- [x] Task 7: Task REST API Endpoints with Validation, Idempotency & Rate Limiting
+- [x] Checkpoint 2: Domain & Task API Verification
 
 ### Phase 3: Cadence-Inspired Responsive App Shell, Views & Live Timers
 
