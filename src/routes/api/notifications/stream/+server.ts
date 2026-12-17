@@ -74,7 +74,7 @@ export const GET: RequestHandler = ({ locals, request }) => {
 				// Continue streaming even if initial catch-up fails transiently
 			}
 
-			safeEnqueue(': connected\n\n');
+			safeEnqueue(': connected\nretry: 15000\n\n');
 
 			const unsub = subscribeUserLogStream(userId, emitLog);
 
@@ -108,13 +108,19 @@ export const GET: RequestHandler = ({ locals, request }) => {
 			// Poll DB intermittently so serverless invocations also deliver cross-instance notifications
 			const pollId = setInterval(() => {
 				void pollNewLogs();
-			}, 4000);
+			}, 8000);
+
+			// Gracefully close before serverless function timeouts cause HTTP 504 reconnect storms
+			const maxLifetimeId = setTimeout(() => {
+				cleanup?.();
+			}, 45_000);
 
 			cleanup = () => {
 				if (closed) return;
 				closed = true;
 				clearInterval(heartbeatId);
 				clearInterval(pollId);
+				clearTimeout(maxLifetimeId);
 				unsub();
 				const count = activeStreamsPerUser.get(userId) ?? 1;
 				if (count <= 1) activeStreamsPerUser.delete(userId);

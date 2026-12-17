@@ -1,4 +1,4 @@
-import { SvelteSet } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { playChime } from '#lib/client/chime.ts';
 import {
 	getPushPermissionStatus,
@@ -11,6 +11,11 @@ import type { NotificationLogDto } from '#lib/server/notifications/dispatcher.ts
 import type { PreferencesStore } from './preferences.svelte.ts';
 import type { TasksStore } from './tasks.svelte.ts';
 
+const TICK_INTERVAL_MS = 10_000;
+const REMINDER_TICK_COOLDOWN_MS = 60_000;
+const STREAM_RECONNECT_BASE_MS = 15_000;
+const MAX_STREAM_RECONNECT_ATTEMPTS = 5;
+
 export class NotificationsStore {
 	logs = $state<NotificationLogDto[]>([]);
 	unreadCount = $state(0);
@@ -19,10 +24,25 @@ export class NotificationsStore {
 	devices = $state<PushDeviceSummary[]>([]);
 	popoverOpen = $state(false);
 	testCountdown = $state(0);
+	testStarting = $state(false);
+	testDispatching = $state(false);
+	isTesting = $derived(this.testStarting || this.testCountdown > 0 || this.testDispatching);
 
 	private eventSource: EventSource | null = null;
-	private testTimerId: ReturnType<typeof setInterval> | null = null;
+	private streamReconnectTimerId: ReturnType<typeof setTimeout> | null = null;
+	private streamFailureCount = 0;
+	private testTimerId: ReturnType<typeof setTimeout> | null = null;
+	private testRunToken = 0;
 	private tickTimerId: ReturnType<typeof setInterval> | null = null;
+	private visibilityListener: (() => void) | null = null;
+	private stopped = true;
+	private refreshLogsInFlight: Promise<void> | null = null;
+	private refreshDevicesInFlight: Promise<void> | null = null;
+	private enablePushInFlight: Promise<void> | null = null;
+	private tickInFlight = false;
+	private tickBackoffUntil = 0;
+	private lastLogsRefreshAt = 0;
+	private reminderTickCooldownUntil = new SvelteMap<string, number>();
 	private seenToastIds = new SvelteSet<string>();
 	private readonly prefs: PreferencesStore;
 	private readonly tasks: TasksStore;
@@ -32,43 +52,78 @@ export class NotificationsStore {
 		this.tasks = options.tasks;
 	}
 
+	private clearTestTimer(): void {
+		if (this.testTimerId) {
+			clearTimeout(this.testTimerId);
+			this.testTimerId = null;
+		}
+	}
+
+	private closeStream(): void {
+		if (this.streamReconnectTimerId) {
+			clearTimeout(this.streamReconnectTimerId);
+			this.streamReconnectTimerId = null;
+		}
+		if (this.eventSource) {
+			this.eventSource.close();
+			this.eventSource = null;
+		}
+	}
+
 	start(): void {
 		if (typeof window === 'undefined') return;
+		this.stopped = false;
+		this.streamFailureCount = 0;
 		this.refreshPushStatus();
 		void this.refreshLogs();
 		void this.refreshDevices();
 		this.connectStream();
 
-		// Trigger user-scoped dispatch tick while tab is open so reminders fire right on time
+		if (!this.visibilityListener && typeof document !== 'undefined') {
+			this.visibilityListener = () => {
+				if (this.stopped) return;
+				if (document.visibilityState === 'hidden') {
+					this.closeStream();
+					return;
+				}
+				this.connectStream();
+				if (Date.now() - this.lastLogsRefreshAt > 30_000) {
+					void this.refreshLogs();
+				}
+			};
+			document.addEventListener('visibilitychange', this.visibilityListener);
+		}
+
+		// Check intermittently for newly due reminders without hammering the server on stale local items
 		if (!this.tickTimerId) {
 			this.tickTimerId = setInterval(() => {
-				if (document.visibilityState !== 'visible' || !navigator.onLine) return;
-				const now = Date.now();
-				const hasDue = this.tasks.items.some(
-					(t) =>
-						t.deletedAt === null &&
-						t.status !== 'completed' &&
-						t.reminders.some((r) => r.status === 'pending' && Date.parse(r.triggerAt) <= now)
-				);
-				if (hasDue) {
-					void this.triggerServerTick();
+				if (
+					this.stopped ||
+					typeof document === 'undefined' ||
+					document.visibilityState !== 'visible' ||
+					!navigator.onLine
+				) {
+					return;
 				}
-			}, 4000);
+				void this.maybeTriggerServerTick();
+			}, TICK_INTERVAL_MS);
 		}
 	}
 
 	stop(): void {
-		if (this.eventSource) {
-			this.eventSource.close();
-			this.eventSource = null;
-		}
-		if (this.testTimerId) {
-			clearInterval(this.testTimerId);
-			this.testTimerId = null;
-		}
+		this.stopped = true;
+		this.testRunToken += 1;
+		this.testStarting = false;
+		this.testCountdown = 0;
+		this.clearTestTimer();
+		this.closeStream();
 		if (this.tickTimerId) {
 			clearInterval(this.tickTimerId);
 			this.tickTimerId = null;
+		}
+		if (this.visibilityListener && typeof document !== 'undefined') {
+			document.removeEventListener('visibilitychange', this.visibilityListener);
+			this.visibilityListener = null;
 		}
 	}
 
@@ -78,40 +133,81 @@ export class NotificationsStore {
 	}
 
 	async refreshLogs(): Promise<void> {
-		try {
-			const res = await fetch('/api/notifications');
-			if (!res.ok) return;
-			const data = (await res.json()) as { logs: NotificationLogDto[]; unreadCount: number };
-			this.logs = data.logs;
-			this.unreadCount = data.unreadCount;
-		} catch {
-			// Ignore transient network errors
+		if (this.refreshLogsInFlight) {
+			await this.refreshLogsInFlight;
+			return;
 		}
+		const run = (async () => {
+			try {
+				const res = await fetch('/api/notifications');
+				if (res.status === 401) {
+					this.stop();
+					return;
+				}
+				if (!res.ok) return;
+				this.lastLogsRefreshAt = Date.now();
+				const data = (await res.json()) as { logs: NotificationLogDto[]; unreadCount: number };
+				this.logs = data.logs;
+				this.unreadCount = data.unreadCount;
+			} catch {
+				// Ignore transient network errors
+			} finally {
+				this.refreshLogsInFlight = null;
+			}
+		})();
+		this.refreshLogsInFlight = run;
+		await run;
 	}
 
 	async refreshDevices(): Promise<void> {
-		try {
-			const res = await fetch('/api/push/subscribe');
-			if (!res.ok) return;
-			const data = (await res.json()) as { devices: PushDeviceSummary[] };
-			this.devices = data.devices;
-		} catch {
-			// Ignore
+		if (this.refreshDevicesInFlight) {
+			await this.refreshDevicesInFlight;
+			return;
 		}
+		const run = (async () => {
+			try {
+				const res = await fetch('/api/push/subscribe');
+				if (res.status === 401) {
+					this.stop();
+					return;
+				}
+				if (!res.ok) return;
+				const data = (await res.json()) as { devices: PushDeviceSummary[] };
+				this.devices = data.devices;
+			} catch {
+				// Ignore
+			} finally {
+				this.refreshDevicesInFlight = null;
+			}
+		})();
+		this.refreshDevicesInFlight = run;
+		await run;
 	}
 
 	async enablePush(): Promise<void> {
-		const res = await subscribeCurrentDevice();
-		this.refreshPushStatus();
-		if (res.ok) {
-			await this.refreshDevices();
-			this.tasks.pushToast({
-				kind: 'info',
-				message: `Web Push enabled for ${res.deviceLabel}`
-			});
-		} else {
-			this.tasks.pushToast({ kind: 'error', message: res.error });
+		if (this.enablePushInFlight) {
+			await this.enablePushInFlight;
+			return;
 		}
+		const run = (async () => {
+			try {
+				const res = await subscribeCurrentDevice();
+				this.refreshPushStatus();
+				if (res.ok) {
+					await this.refreshDevices();
+					this.tasks.pushToast({
+						kind: 'info',
+						message: `Web Push enabled for ${res.deviceLabel}`
+					});
+				} else {
+					this.tasks.pushToast({ kind: 'error', message: res.error });
+				}
+			} finally {
+				this.enablePushInFlight = null;
+			}
+		})();
+		this.enablePushInFlight = run;
+		await run;
 	}
 
 	async removeDevice(id: string): Promise<void> {
@@ -157,20 +253,102 @@ export class NotificationsStore {
 		}).catch(() => undefined);
 	}
 
+	private markLocalRemindersProcessed(processedIds: string[]): void {
+		if (processedIds.length === 0) return;
+		const idSet = new SvelteSet(processedIds);
+		let changed = false;
+		const nextItems = this.tasks.items.map((task) => {
+			if (!task.reminders.some((r) => r.status === 'pending' && idSet.has(r.id))) {
+				return task;
+			}
+			changed = true;
+			return {
+				...task,
+				reminders: task.reminders.map((r) =>
+					r.status === 'pending' && idSet.has(r.id) ? { ...r, status: 'sent' as const } : r
+				)
+			};
+		});
+		if (changed) {
+			this.tasks.replaceAll(nextItems);
+		}
+	}
+
+	private async maybeTriggerServerTick(): Promise<void> {
+		const now = Date.now();
+		if (this.tickInFlight || now < this.tickBackoffUntil) return;
+
+		const dueKeys: string[] = [];
+		for (const task of this.tasks.items) {
+			if (task.deletedAt !== null || task.status === 'completed') continue;
+			for (const r of task.reminders) {
+				if (r.status !== 'pending') continue;
+				if (Date.parse(r.triggerAt) > now) continue;
+				const key = `${r.id}:${r.triggerAt}`;
+				const cooldownUntil = this.reminderTickCooldownUntil.get(key) ?? 0;
+				if (now >= cooldownUntil) {
+					dueKeys.push(key);
+				}
+			}
+		}
+
+		if (dueKeys.length === 0) return;
+		for (const key of dueKeys) {
+			this.reminderTickCooldownUntil.set(key, now + REMINDER_TICK_COOLDOWN_MS);
+		}
+		if (this.reminderTickCooldownUntil.size > 200) {
+			for (const [k, expiresAt] of this.reminderTickCooldownUntil) {
+				if (expiresAt <= now) this.reminderTickCooldownUntil.delete(k);
+			}
+		}
+		await this.triggerServerTick();
+	}
+
 	async triggerServerTick(): Promise<void> {
-		await fetch('/api/notifications', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ action: 'tick' })
-		}).catch(() => undefined);
+		if (this.tickInFlight || this.stopped) return;
+		this.tickInFlight = true;
+		try {
+			const res = await fetch('/api/notifications', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ action: 'tick' })
+			});
+			if (res.status === 401) {
+				this.stop();
+				return;
+			}
+			if (!res.ok) {
+				this.tickBackoffUntil = Date.now() + REMINDER_TICK_COOLDOWN_MS;
+				return;
+			}
+			const body = (await res.json().catch(() => ({}))) as { processedReminderIds?: string[] };
+			if (Array.isArray(body.processedReminderIds) && body.processedReminderIds.length > 0) {
+				this.markLocalRemindersProcessed(body.processedReminderIds);
+			}
+		} catch {
+			this.tickBackoffUntil = Date.now() + REMINDER_TICK_COOLDOWN_MS;
+		} finally {
+			this.tickInFlight = false;
+		}
 	}
 
 	async triggerTest5sAlert(): Promise<void> {
-		if (this.testCountdown > 0) return;
+		if (this.testStarting || this.testCountdown > 0 || this.testDispatching) return;
 
-		if (this.pushStatus === 'default') {
-			await this.enablePush();
+		this.clearTestTimer();
+		const runToken = ++this.testRunToken;
+		this.testStarting = true;
+
+		try {
+			if (this.pushStatus === 'default') {
+				await this.enablePush();
+			}
+		} finally {
+			this.testStarting = false;
 		}
+
+		// Abort if stop() or another lifecycle reset happened while permission prompt was open
+		if (runToken !== this.testRunToken) return;
 
 		this.testCountdown = 5;
 		this.tasks.pushToast({
@@ -178,19 +356,38 @@ export class NotificationsStore {
 			message: 'Test alert scheduled in 5s (no task created)'
 		});
 
-		this.testTimerId = setInterval(() => {
-			this.testCountdown -= 1;
-			if (this.testCountdown <= 0) {
-				if (this.testTimerId) clearInterval(this.testTimerId);
+		const scheduleNextStep = () => {
+			if (runToken !== this.testRunToken || this.testCountdown <= 0) {
 				this.testTimerId = null;
-				void this.dispatchImmediateTestAlert();
+				return;
 			}
-		}, 1000);
+			this.testTimerId = setTimeout(() => {
+				if (runToken !== this.testRunToken) {
+					this.testTimerId = null;
+					return;
+				}
+				this.testCountdown = Math.max(0, this.testCountdown - 1);
+				if (this.testCountdown <= 0) {
+					this.testTimerId = null;
+					void this.dispatchImmediateTestAlert();
+					return;
+				}
+				scheduleNextStep();
+			}, 1000);
+		};
+
+		scheduleNextStep();
 	}
 
 	private async dispatchImmediateTestAlert(): Promise<void> {
+		if (this.testDispatching) return;
+		this.testDispatching = true;
 		try {
 			const res = await fetch('/api/notifications/test', { method: 'POST' });
+			if (res.status === 401) {
+				this.stop();
+				return;
+			}
 			if (!res.ok) {
 				const err = (await res.json().catch(() => ({}))) as { error?: string };
 				this.tasks.pushToast({
@@ -208,16 +405,44 @@ export class NotificationsStore {
 				kind: 'error',
 				message: 'Network error while sending test alert'
 			});
+		} finally {
+			this.testDispatching = false;
 		}
 	}
 
+	private scheduleStreamReconnect(): void {
+		if (this.stopped || this.streamReconnectTimerId) return;
+		if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+		if (this.streamFailureCount >= MAX_STREAM_RECONNECT_ATTEMPTS) return;
+
+		const delayMs = STREAM_RECONNECT_BASE_MS * Math.pow(2, this.streamFailureCount);
+		this.streamFailureCount += 1;
+		this.streamReconnectTimerId = setTimeout(() => {
+			this.streamReconnectTimerId = null;
+			this.connectStream();
+		}, delayMs);
+	}
+
 	private connectStream(): void {
-		if (typeof EventSource === 'undefined' || this.eventSource) return;
+		if (
+			typeof EventSource === 'undefined' ||
+			this.eventSource ||
+			this.stopped ||
+			this.streamFailureCount >= MAX_STREAM_RECONNECT_ATTEMPTS ||
+			(typeof document !== 'undefined' && document.visibilityState === 'hidden')
+		) {
+			return;
+		}
 
 		const es = new EventSource('/api/notifications/stream');
 		this.eventSource = es;
 
+		es.onopen = () => {
+			this.streamFailureCount = 0;
+		};
+
 		es.addEventListener('reminder', (ev) => {
+			this.streamFailureCount = 0;
 			try {
 				const log = JSON.parse((ev as MessageEvent<string>).data) as NotificationLogDto;
 				this.handleIncomingLog(log);
@@ -227,7 +452,12 @@ export class NotificationsStore {
 		});
 
 		es.onerror = () => {
-			// If session expired, EventSource fails cleanly; reload logs on recovery
+			// Close native EventSource so browser does not auto-reconnect in an endless 3s loop on 401/429/timeout
+			es.close();
+			if (this.eventSource === es) {
+				this.eventSource = null;
+			}
+			this.scheduleStreamReconnect();
 		};
 	}
 

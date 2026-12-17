@@ -145,14 +145,18 @@
 
 					<button
 						type="button"
-						disabled={notifications.testCountdown > 0}
+						disabled={notifications.isTesting}
 						onclick={() => notifications.triggerTest5sAlert()}
 						class="w-full rounded-lg border py-2 text-[12.5px] font-medium tabular-nums transition-colors hover:border-indigo-500/50 disabled:opacity-60"
 						style="background-color: var(--bg-subtle); border-color: var(--border);"
 					>
 						{notifications.testCountdown > 0
 							? `Firing Test Alert in ${notifications.testCountdown}s...`
-							: 'Send 5s Test Alert (Push + Email)'}
+							: notifications.testDispatching
+								? 'Sending Test Alert...'
+								: notifications.testStarting
+									? 'Preparing Push...'
+									: 'Send 5s Test Alert (Push + Email)'}
 					</button>
 				</div>
 

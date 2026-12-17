@@ -35,7 +35,37 @@
 		hasRefreshToken: boolean;
 		accessTokenExpiresAt: string | null;
 	}>({ connected: false, hasRefreshToken: false, accessTokenExpiresAt: null });
+	let sessionsLoading = $state(true);
+	let sessionsFetchInFlight = false;
 	let refreshingGoogle = $state(false);
+	let revokingSessions = $state(false);
+
+	function formatSessionDeviceLabel(ua: string | null): string {
+		if (!ua) return 'Browser Session';
+		const browser = ua.includes('Edg/')
+			? 'Edge'
+			: ua.includes('Chrome/') && !ua.includes('Edg/')
+				? 'Chrome'
+				: ua.includes('Firefox/')
+					? 'Firefox'
+					: ua.includes('Safari/') && !ua.includes('Chrome/')
+						? 'Safari'
+						: 'Browser';
+		const os = /iPhone/i.test(ua)
+			? 'iPhone'
+			: /iPad/i.test(ua)
+				? 'iPad'
+				: /Android/i.test(ua)
+					? 'Android'
+					: /Mac OS X/i.test(ua)
+						? 'macOS'
+						: /Windows/i.test(ua)
+							? 'Windows'
+							: /Linux/i.test(ua)
+								? 'Linux'
+								: '';
+		return os ? `${browser} · ${os}` : browser;
+	}
 
 	const supportedTimezones = $derived.by(() => {
 		if (typeof Intl !== 'undefined' && 'supportedValuesOf' in Intl) {
@@ -71,6 +101,8 @@
 	});
 
 	async function loadSessions() {
+		if (sessionsFetchInFlight) return;
+		sessionsFetchInFlight = true;
 		try {
 			const res = await fetch('/api/account/sessions');
 			if (!res.ok) return;
@@ -86,6 +118,9 @@
 			googleStatus = body.googleAccount;
 		} catch {
 			// Ignore transient load errors
+		} finally {
+			sessionsFetchInFlight = false;
+			sessionsLoading = false;
 		}
 	}
 
@@ -189,14 +224,20 @@
 	}
 
 	async function handleRevokeOtherSessions() {
-		const res = await fetch('/api/account/sessions', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ action: 'revoke-others' })
-		});
-		if (res.ok) {
-			await loadSessions();
-			tasks.pushToast({ kind: 'info', message: 'Signed out all other sessions' });
+		if (revokingSessions) return;
+		revokingSessions = true;
+		try {
+			const res = await fetch('/api/account/sessions', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ action: 'revoke-others' })
+			});
+			if (res.ok) {
+				await loadSessions();
+				tasks.pushToast({ kind: 'info', message: 'Signed out all other sessions' });
+			}
+		} finally {
+			revokingSessions = false;
 		}
 	}
 
@@ -208,7 +249,7 @@
 	}
 </script>
 
-<div class="mx-auto max-w-3xl space-y-10 pb-6">
+<div class="mx-auto max-w-3xl space-y-8 pb-8 sm:space-y-10 sm:pb-6">
 	<PageHeader sectionLabel="Settings">
 		{#snippet subtitle()}
 			<span>
@@ -220,7 +261,7 @@
 			<button
 				type="button"
 				onclick={handleSignOut}
-				class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-medium text-rose-500 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+				class="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3.5 py-2 text-[12.5px] font-medium text-rose-500 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
 				style="border-color: var(--border);"
 			>
 				<LogOut class="h-3.5 w-3.5" />
@@ -230,7 +271,7 @@
 	</PageHeader>
 
 	<!-- Flat Hairline-Divided Preferences Form (Zero Nested Box Clutter) -->
-	<form onsubmit={handleSavePreferences} class="space-y-9">
+	<form onsubmit={handleSavePreferences} class="space-y-8 sm:space-y-9">
 		<SettingSection
 			title="Time & Schedule"
 			description="Controls daily bucket resets, countdown math, and reminder times."
@@ -243,7 +284,7 @@
 				<select
 					id="pref-tz-mode"
 					bind:value={timezoneMode}
-					class="w-full rounded-lg border py-2 pr-9 pl-3 text-[13px] outline-none focus:border-indigo-500 sm:w-56"
+					class="min-h-[42px] w-full rounded-lg border py-2 pr-9 pl-3 text-[14px] leading-snug outline-none focus:border-indigo-500 sm:w-56 sm:text-[13px]"
 					style="background-color: var(--bg-subtle); border-color: var(--border);"
 				>
 					<option value="auto">Auto-detect</option>
@@ -256,7 +297,7 @@
 					id="pref-tz"
 					bind:value={timezoneInput}
 					disabled={timezoneMode === 'auto'}
-					class="w-full rounded-lg border py-2 pr-9 pl-3 text-[13px] outline-none focus:border-indigo-500 disabled:opacity-55 sm:w-56"
+					class="min-h-[42px] w-full rounded-lg border py-2 pr-9 pl-3 text-[14px] leading-snug outline-none focus:border-indigo-500 disabled:opacity-55 sm:w-56 sm:text-[13px]"
 					style="background-color: var(--bg-subtle); border-color: var(--border);"
 				>
 					{#each supportedTimezones as tz (tz)}
@@ -288,7 +329,7 @@
 					type="email"
 					bind:value={emailInput}
 					placeholder="you@gmail.com"
-					class="w-full rounded-lg border px-3 py-2 text-[13px] outline-none focus:border-indigo-500 sm:w-64"
+					class="min-h-[42px] w-full rounded-lg border px-3 py-2 text-[14px] leading-snug outline-none focus:border-indigo-500 sm:w-64 sm:text-[13px]"
 					style="background-color: var(--bg-subtle); border-color: var(--border);"
 				/>
 			</SettingRow>
@@ -304,20 +345,21 @@
 							Enter the 6-digit verification code sent to activate alerts here.
 						</p>
 					</div>
-					<div class="flex shrink-0 items-center gap-2">
+					<div class="flex w-full shrink-0 items-center gap-2 sm:w-auto">
 						<input
 							type="text"
+							inputmode="numeric"
 							maxlength="6"
 							bind:value={otpCode}
 							placeholder="123456"
-							class="w-28 rounded-lg border px-3 py-1.5 text-[13.5px] tracking-widest tabular-nums outline-none focus:border-indigo-500"
+							class="min-h-[42px] min-w-0 flex-1 rounded-lg border px-3 py-2 text-[14px] tracking-widest tabular-nums outline-none focus:border-indigo-500 sm:w-28 sm:flex-initial"
 							style="background-color: var(--bg-subtle); border-color: var(--border);"
 						/>
 						<button
 							type="button"
 							disabled={isVerifyingOtp}
 							onclick={() => void handleVerifyOtp()}
-							class="rounded-lg bg-indigo-600 px-3 py-1.5 text-[12.5px] font-medium text-white hover:bg-indigo-500 disabled:opacity-60"
+							class="min-h-[42px] shrink-0 rounded-lg bg-indigo-600 px-4 py-2 text-[13px] font-medium text-white hover:bg-indigo-500 disabled:opacity-60"
 						>
 							{isVerifyingOtp ? 'Verifying...' : 'Confirm'}
 						</button>
@@ -329,7 +371,7 @@
 				<select
 					id="pref-offset"
 					bind:value={defaultOffset}
-					class="w-full rounded-lg border py-2 pr-9 pl-3 text-[13px] outline-none focus:border-indigo-500 sm:w-56"
+					class="min-h-[42px] w-full rounded-lg border py-2 pr-9 pl-3 text-[14px] leading-snug outline-none focus:border-indigo-500 sm:w-56 sm:text-[13px]"
 					style="background-color: var(--bg-subtle); border-color: var(--border);"
 				>
 					<option value="0">At deadline</option>
@@ -343,12 +385,13 @@
 			<SettingRow
 				label="Alert chime sound"
 				hint="Play a subtle chime when a reminder arrives in an open tab."
+				inlineMobile={true}
 			>
-				<div class="flex sm:justify-end">
-					<label class="inline-flex cursor-pointer items-center gap-2.5">
+				<div class="flex justify-end">
+					<label class="inline-flex min-h-[38px] cursor-pointer items-center gap-2.5">
 						<input type="checkbox" bind:checked={soundEnabled} class="sr-only" />
 						<span class="toggle-track"></span>
-						<span class="text-[12.5px]" style="color: var(--text-secondary);">
+						<span class="text-[12.5px] whitespace-nowrap" style="color: var(--text-secondary);">
 							{soundEnabled ? 'Enabled' : 'Muted'}
 						</span>
 					</label>
@@ -359,12 +402,20 @@
 				label="Default delivery channels"
 				hint="Channels enabled automatically for newly created tasks."
 			>
-				<div class="flex flex-wrap items-center gap-4 sm:justify-end">
-					<label class="inline-flex cursor-pointer items-center gap-2 text-[13px]">
+				<div
+					class="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-4"
+				>
+					<label
+						class="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] sm:min-h-0 sm:border-0 sm:px-0 sm:py-0"
+						style="border-color: var(--border); background-color: var(--bg-subtle);"
+					>
 						<input type="checkbox" bind:checked={defaultWebPush} class="rounded text-indigo-600" />
 						<span>Web Push</span>
 					</label>
-					<label class="inline-flex cursor-pointer items-center gap-2 text-[13px]">
+					<label
+						class="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] sm:min-h-0 sm:border-0 sm:px-0 sm:py-0"
+						style="border-color: var(--border); background-color: var(--bg-subtle);"
+					>
 						<input type="checkbox" bind:checked={defaultEmail} class="rounded text-indigo-600" />
 						<span>Email</span>
 					</label>
@@ -372,11 +423,11 @@
 			</SettingRow>
 		</SettingSection>
 
-		<div class="flex justify-end">
+		<div class="flex sm:justify-end">
 			<button
 				type="submit"
 				disabled={isSaving}
-				class="rounded-lg bg-indigo-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm transition-colors hover:bg-indigo-500 disabled:opacity-50"
+				class="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-indigo-600 px-5 py-2.5 text-[13.5px] font-medium text-white shadow-sm transition-colors hover:bg-indigo-500 disabled:opacity-50 sm:min-h-0 sm:w-auto sm:px-4 sm:py-2 sm:text-[13px]"
 			>
 				{isSaving ? 'Saving...' : 'Save Preferences'}
 			</button>
@@ -393,7 +444,7 @@
 				<button
 					type="button"
 					onclick={() => notifications.enablePush()}
-					class="rounded-lg bg-indigo-600 px-3 py-1.5 text-[12px] font-medium text-white hover:bg-indigo-500"
+					class="inline-flex min-h-[40px] w-full items-center justify-center rounded-lg bg-indigo-600 px-3.5 py-2 text-[12.5px] font-medium text-white hover:bg-indigo-500 sm:min-h-0 sm:w-auto sm:px-3 sm:py-1.5 sm:text-[12px]"
 				>
 					Enable Push Here
 				</button>
@@ -405,7 +456,7 @@
 				label="Install FocusFlow App"
 				hint="Add to your phone or desktop home screen for instant launch and offline sync."
 			>
-				<div class="flex flex-col items-start gap-2 sm:items-end">
+				<div class="flex flex-col items-stretch gap-2 sm:items-end">
 					{#if install.isStandalone}
 						<span
 							class="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-emerald-500 dark:text-emerald-400"
@@ -418,7 +469,7 @@
 							type="button"
 							disabled={install.installing}
 							onclick={() => void install.promptInstall()}
-							class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-60"
+							class="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-60 sm:min-h-0 sm:w-auto sm:px-3 sm:py-1.5 sm:text-[12px]"
 						>
 							<Download class="h-3.5 w-3.5" />
 							<span>
@@ -451,7 +502,7 @@
 			</p>
 		{:else}
 			{#each notifications.devices as device (device.id)}
-				<div class="flex items-center justify-between gap-4 py-3.5">
+				<div class="flex min-h-[52px] items-center justify-between gap-3 py-3.5">
 					<div class="min-w-0">
 						<div class="truncate text-[13.5px] font-medium">{device.deviceLabel}</div>
 						<div class="mt-0.5 text-[12px]" style="color: var(--text-muted);">
@@ -461,7 +512,7 @@
 					<button
 						type="button"
 						onclick={() => notifications.removeDevice(device.id)}
-						class="rounded-md p-1.5 text-rose-500 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+						class="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-rose-500 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
 						aria-label="Remove push device"
 					>
 						<Trash2 class="h-4 w-4" />
@@ -481,7 +532,7 @@
 				type="button"
 				disabled={refreshingGoogle || !googleStatus.hasRefreshToken}
 				onclick={handleRefreshGoogleToken}
-				class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-medium transition-colors hover:border-indigo-500/40 disabled:opacity-50"
+				class="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg border px-3.5 py-2 text-[12.5px] font-medium transition-colors hover:border-indigo-500/40 disabled:opacity-50 sm:min-h-0 sm:w-auto sm:px-3 sm:py-1.5 sm:text-[12px]"
 				style="border-color: var(--border); color: var(--text-secondary);"
 			>
 				<RefreshCw class="h-3.5 w-3.5 {refreshingGoogle ? 'animate-spin' : ''}" />
@@ -489,40 +540,68 @@
 			</button>
 		{/snippet}
 
-		<SettingRow label="Google refresh token" hint="Stored encrypted via Better Auth in MongoDB.">
-			<div class="flex sm:justify-end">
+		<SettingRow
+			label="Google refresh token"
+			hint="Stored encrypted via Better Auth in MongoDB."
+			inlineMobile={true}
+		>
+			<div class="flex justify-end">
 				<span
-					class="text-[12.5px] font-medium {googleStatus.hasRefreshToken
-						? 'text-emerald-500 dark:text-emerald-400'
-						: 'text-amber-500 dark:text-amber-400'}"
+					class="text-[12.5px] font-medium whitespace-nowrap {sessionsLoading
+						? ''
+						: googleStatus.hasRefreshToken
+							? 'text-emerald-500 dark:text-emerald-400'
+							: 'text-amber-500 dark:text-amber-400'}"
+					style={sessionsLoading ? 'color: var(--text-muted);' : ''}
 				>
-					{googleStatus.hasRefreshToken ? 'Encrypted & Active' : 'Not stored yet'}
+					{sessionsLoading
+						? 'Checking...'
+						: googleStatus.hasRefreshToken
+							? 'Encrypted & Active'
+							: 'Not stored yet'}
 				</span>
 			</div>
 		</SettingRow>
 
-		{#each sessions as s (s.id)}
-			<div class="flex items-center justify-between gap-4 py-3.5 text-[12.5px]">
-				<span class="min-w-0 truncate" style="color: var(--text-secondary);">
-					{s.userAgent || 'Browser Session'}
-				</span>
-				<span
-					class="shrink-0 font-medium tabular-nums {s.isCurrent ? 'text-indigo-400' : ''}"
-					style={s.isCurrent ? '' : 'color: var(--text-muted);'}
-				>
-					{s.isCurrent ? 'Current session' : s.maskedIp || 'Active'}
-				</span>
+		{#if sessionsLoading}
+			<div class="py-3.5 text-[12.5px]" style="color: var(--text-muted);">
+				Loading active sessions...
 			</div>
-		{/each}
+		{:else}
+			{#each sessions as s (s.id)}
+				<div
+					class="flex min-h-[48px] items-center justify-between gap-3 py-3.5 text-[13px] sm:text-[12.5px]"
+				>
+					<span
+						class="min-w-0 truncate font-medium sm:font-normal"
+						style="color: var(--text-secondary);"
+						title={s.userAgent || 'Browser Session'}
+					>
+						{formatSessionDeviceLabel(s.userAgent)}
+					</span>
+					<span
+						class="shrink-0 text-[12px] font-medium tabular-nums {s.isCurrent
+							? 'text-indigo-400'
+							: ''}"
+						style={s.isCurrent ? '' : 'color: var(--text-muted);'}
+					>
+						{s.isCurrent ? 'Current session' : s.maskedIp || 'Active'}
+					</span>
+				</div>
+			{/each}
+		{/if}
 
 		{#if sessions.length > 1}
-			<div class="flex justify-end py-3.5">
+			<div class="flex py-3.5 sm:justify-end">
 				<button
 					type="button"
+					disabled={revokingSessions}
 					onclick={handleRevokeOtherSessions}
-					class="text-[12.5px] font-medium text-rose-500 hover:underline dark:text-rose-400"
+					class="min-h-[40px] w-full rounded-lg text-center text-[13px] font-medium text-rose-500 hover:bg-rose-500/10 disabled:opacity-50 sm:min-h-0 sm:w-auto sm:text-right sm:text-[12.5px] sm:hover:bg-transparent sm:hover:underline dark:text-rose-400"
 				>
-					Sign out {sessions.length - 1} other session{sessions.length - 1 === 1 ? '' : 's'}
+					{revokingSessions
+						? 'Signing out...'
+						: `Sign out ${sessions.length - 1} other session${sessions.length - 1 === 1 ? '' : 's'}`}
 				</button>
 			</div>
 		{/if}

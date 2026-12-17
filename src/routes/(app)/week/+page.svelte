@@ -155,7 +155,7 @@
 		<button
 			type="button"
 			onclick={() => (selectedDateKey = selected ? null : d.key)}
-			class="flex flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-2 transition-all sm:gap-1 sm:py-2.5 {selected
+			class="flex flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-2 transition-colors duration-150 sm:gap-1 sm:py-2.5 {selected
 				? 'bg-indigo-600 text-white shadow-sm'
 				: isToday
 					? 'bg-indigo-500/12 text-indigo-500 dark:text-indigo-400'

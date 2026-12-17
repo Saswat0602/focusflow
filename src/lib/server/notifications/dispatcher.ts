@@ -91,6 +91,7 @@ export interface DispatchSummary {
 	requeued: number;
 	cancelled: number;
 	failed: number;
+	processedReminderIds: string[];
 }
 
 const STALE_LOCK_MS = 5 * 60 * 1000;
@@ -174,7 +175,8 @@ export async function dispatchDueReminders(
 		sent: 0,
 		requeued: 0,
 		cancelled: 0,
-		failed: 0
+		failed: 0,
+		processedReminderIds: []
 	};
 
 	for (let i = 0; i < batchLimit; i += 1) {
@@ -212,6 +214,7 @@ export async function dispatchDueReminders(
 				{ $set: { status: 'cancelled', processingAt: null, updatedAt: now } }
 			);
 			summary.cancelled += 1;
+			summary.processedReminderIds.push(claimed._id);
 			continue;
 		}
 
@@ -315,6 +318,10 @@ export async function dispatchDueReminders(
 				}
 			}
 		);
+
+		if (finalStatus !== 'pending') {
+			summary.processedReminderIds.push(claimed._id);
+		}
 
 		const logId = crypto.randomUUID();
 		const logWebPushStatus: NotificationLogDocument['webPushStatus'] =

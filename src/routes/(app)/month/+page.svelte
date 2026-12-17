@@ -151,7 +151,7 @@
 				style="background-color: var(--bg-subtle);"
 			>
 				<div
-					class="h-full rounded-full bg-indigo-500 transition-all duration-300"
+					class="h-full rounded-full bg-indigo-500 transition-[width] duration-300"
 					style="width: {pct}%;"
 				></div>
 			</div>

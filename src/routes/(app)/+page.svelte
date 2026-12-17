@@ -84,13 +84,17 @@
 
 		<button
 			type="button"
-			disabled={notifications.testCountdown > 0}
+			disabled={notifications.isTesting}
 			onclick={() => notifications.triggerTest5sAlert()}
 			class="surface-card shrink-0 rounded-full px-3 py-1.5 text-[12px] font-medium tabular-nums transition-colors hover:border-indigo-500/50 disabled:opacity-60"
 		>
 			{notifications.testCountdown > 0
 				? `Firing in ${notifications.testCountdown}s...`
-				: 'Test 5s Alert'}
+				: notifications.testDispatching
+					? 'Sending...'
+					: notifications.testStarting
+						? 'Preparing...'
+						: 'Test 5s Alert'}
 		</button>
 
 		<a
@@ -124,7 +128,7 @@
 			style="background-color: var(--bg-subtle);"
 		>
 			<div
-				class="h-full rounded-full bg-indigo-500 transition-all duration-300"
+				class="h-full rounded-full bg-indigo-500 transition-[width] duration-300"
 				style="width: {progressPct(
 					tasks.buckets.metrics.today.completed,
 					tasks.buckets.metrics.today.total
@@ -148,7 +152,7 @@
 			style="background-color: var(--bg-subtle);"
 		>
 			<div
-				class="h-full rounded-full bg-indigo-500 transition-all duration-300"
+				class="h-full rounded-full bg-indigo-500 transition-[width] duration-300"
 				style="width: {progressPct(
 					tasks.buckets.metrics.week.completed,
 					tasks.buckets.metrics.week.total
@@ -174,7 +178,7 @@
 			style="background-color: var(--bg-subtle);"
 		>
 			<div
-				class="h-full rounded-full bg-indigo-500 transition-all duration-300"
+				class="h-full rounded-full bg-indigo-500 transition-[width] duration-300"
 				style="width: {progressPct(
 					tasks.buckets.metrics.month.completed,
 					tasks.buckets.metrics.month.total

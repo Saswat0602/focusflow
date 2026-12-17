@@ -297,10 +297,10 @@
 							<button
 								type="button"
 								onclick={() => (status = s)}
-								class="min-h-[34px] rounded-md py-1.5 text-[11.5px] font-medium transition-all {status ===
+								class="min-h-[34px] rounded-md border py-1.5 text-[11.5px] font-medium transition-colors duration-150 {status ===
 								s
 									? 'surface-card text-indigo-500 dark:text-indigo-400'
-									: ''}"
+									: 'border-transparent'}"
 								style={status === s ? '' : 'color: var(--text-secondary);'}
 							>
 								{s === 'not_started'
@@ -331,10 +331,10 @@
 							<button
 								type="button"
 								onclick={() => (horizon = h)}
-								class="min-h-[34px] rounded-md py-1.5 text-[12px] font-medium transition-all {horizon ===
+								class="min-h-[34px] rounded-md border py-1.5 text-[12px] font-medium transition-colors duration-150 {horizon ===
 								h
 									? 'surface-card text-indigo-500 dark:text-indigo-400'
-									: ''}"
+									: 'border-transparent'}"
 								style={horizon === h ? '' : 'color: var(--text-secondary);'}
 							>
 								{h === 'today' ? 'Today' : h === 'week' ? 'Weekly' : 'Monthly'}
@@ -359,10 +359,10 @@
 							<button
 								type="button"
 								onclick={() => (priority = p)}
-								class="min-h-[34px] rounded-md py-1.5 text-[12px] font-medium capitalize transition-all {priority ===
+								class="min-h-[34px] rounded-md border py-1.5 text-[12px] font-medium capitalize transition-colors duration-150 {priority ===
 								p
 									? 'surface-card text-indigo-500 dark:text-indigo-400'
-									: ''}"
+									: 'border-transparent'}"
 								style={priority === p ? '' : 'color: var(--text-secondary);'}
 							>
 								{p}

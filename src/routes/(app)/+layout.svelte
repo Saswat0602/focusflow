@@ -187,7 +187,7 @@
 		<nav class="flex-1 space-y-0.5 px-3" aria-label="Primary Navigation">
 			<a
 				href={resolve('/(app)')}
-				class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors"
+				class="flex w-full touch-manipulation items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium"
 				style="background-color: {currentPath === '/'
 					? 'var(--accent-soft)'
 					: 'transparent'}; color: {currentPath === '/'
@@ -205,7 +205,7 @@
 
 			<a
 				href={resolve('/(app)/today')}
-				class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors"
+				class="flex w-full touch-manipulation items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium"
 				style="background-color: {currentPath === '/today'
 					? 'var(--accent-soft)'
 					: 'transparent'}; color: {currentPath === '/today'
@@ -223,7 +223,7 @@
 
 			<a
 				href={resolve('/(app)/week')}
-				class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors"
+				class="flex w-full touch-manipulation items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium"
 				style="background-color: {currentPath === '/week'
 					? 'var(--accent-soft)'
 					: 'transparent'}; color: {currentPath === '/week'
@@ -241,7 +241,7 @@
 
 			<a
 				href={resolve('/(app)/month')}
-				class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors"
+				class="flex w-full touch-manipulation items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium"
 				style="background-color: {currentPath === '/month'
 					? 'var(--accent-soft)'
 					: 'transparent'}; color: {currentPath === '/month'
@@ -259,7 +259,7 @@
 
 			<a
 				href={resolve('/(app)/notifications')}
-				class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors"
+				class="flex w-full touch-manipulation items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium"
 				style="background-color: {currentPath === '/notifications'
 					? 'var(--accent-soft)'
 					: 'transparent'}; color: {currentPath === '/notifications'
@@ -281,7 +281,7 @@
 
 			<a
 				href={resolve('/(app)/settings')}
-				class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors"
+				class="flex w-full touch-manipulation items-center justify-between rounded-lg px-3 py-2 text-[13.5px] font-medium"
 				style="background-color: {currentPath === '/settings'
 					? 'var(--accent-soft)'
 					: 'transparent'}; color: {currentPath === '/settings'

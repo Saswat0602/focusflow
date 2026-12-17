@@ -139,10 +139,10 @@
 				<button
 					type="button"
 					onclick={() => (filterMode = val)}
-					class="rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors {filterMode ===
+					class="rounded-md border px-2.5 py-1 text-[12px] font-medium transition-colors duration-150 {filterMode ===
 					val
 						? 'surface-card text-indigo-500 dark:text-indigo-400'
-						: ''}"
+						: 'border-transparent'}"
 					style={filterMode === val ? '' : 'color: var(--text-secondary);'}
 				>
 					{label}

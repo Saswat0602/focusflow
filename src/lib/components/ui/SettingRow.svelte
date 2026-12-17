@@ -5,15 +5,18 @@
 		label: string;
 		forId?: string;
 		hint?: string;
+		inlineMobile?: boolean;
 		meta?: Snippet;
 		children: Snippet;
 	}
 
-	let { label, forId, hint, meta, children }: Props = $props();
+	let { label, forId, hint, inlineMobile = false, meta, children }: Props = $props();
 </script>
 
 <div
-	class="flex flex-col gap-2.5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+	class="flex gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 {inlineMobile
+		? 'flex-row items-center justify-between'
+		: 'flex-col'}"
 	style="border-color: var(--border-subtle);"
 >
 	<div class="min-w-0 flex-1">
@@ -36,7 +39,7 @@
 		{/if}
 	</div>
 
-	<div class="w-full shrink-0 sm:w-auto sm:min-w-[230px]">
+	<div class="{inlineMobile ? 'shrink-0' : 'w-full sm:w-auto sm:min-w-[230px]'} shrink-0">
 		{@render children()}
 	</div>
 </div>

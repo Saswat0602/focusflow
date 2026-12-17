@@ -1,3 +1,4 @@
+import '../../layout.css';
 import { page } from 'vitest/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -97,5 +98,124 @@ describe('Settings +page.svelte', () => {
 			return url.includes('/api/account/sessions');
 		});
 		expect(sessionCalls).toHaveLength(1);
+	});
+
+	it('renders cleanly at 390x844 mobile viewport with zero horizontal overflow and readable device labels', async () => {
+		await page.viewport(390, 844);
+		vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+			const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+			if (url.includes('/api/account/sessions')) {
+				return Promise.resolve(
+					new Response(
+						JSON.stringify({
+							sessions: [
+								{
+									id: 's1',
+									userAgent:
+										'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36',
+									isCurrent: true,
+									maskedIp: null
+								},
+								{
+									id: 's2',
+									userAgent:
+										'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+									isCurrent: false,
+									maskedIp: '103.42.*.*'
+								}
+							],
+							googleAccount: {
+								connected: true,
+								hasRefreshToken: true,
+								accessTokenExpiresAt: null
+							}
+						}),
+						{ status: 200, headers: { 'Content-Type': 'application/json' } }
+					)
+				);
+			}
+			return Promise.resolve(new Response('{}', { status: 200 }));
+		});
+
+		const clock = new ClockStore();
+		const preferences = new PreferencesStore({
+			theme: 'dark',
+			timezone: 'Asia/Kolkata',
+			timezoneMode: 'manual',
+			soundEnabled: true,
+			notificationEmail: 'saswat@example.com',
+			notificationEmailVerified: true,
+			defaultChannels: { webPush: true, email: true },
+			defaultReminderOffsetMinutes: 15
+		});
+		const tasks = new TasksStore({ initialTasks: [], userId: 'u1', clock, prefs: preferences });
+		const notifications = new NotificationsStore({ prefs: preferences, tasks });
+		const install = new PwaInstallStore();
+
+		const ctx: FocusFlowContext = {
+			clock,
+			preferences,
+			tasks,
+			notifications,
+			install,
+			userName: 'Saswat Ranjan'
+		};
+
+		const prefsSnapshot = {
+			theme: 'dark' as const,
+			timezone: 'Asia/Kolkata',
+			timezoneMode: 'manual' as const,
+			soundEnabled: true,
+			notificationEmail: 'saswat@example.com',
+			notificationEmailVerified: true,
+			defaultChannels: { webPush: true, email: true },
+			defaultReminderOffsetMinutes: 15
+		};
+
+		await render(SettingsPage, {
+			props: {
+				data: {
+					user: { id: 'u1', name: 'Saswat Ranjan', email: 'saswat@example.com', image: null },
+					dbUnavailable: false,
+					initialTasks: [],
+					initialPreferences: prefsSnapshot,
+					prefs: {
+						...prefsSnapshot,
+						pendingEmail: 'alerts@example.com'
+					}
+				},
+				params: {},
+				form: null
+			},
+			context: new Map([[FOCUSFLOW_CTX_KEY, ctx]])
+		});
+
+		await expect.element(page.getByText('Chrome · Android')).toBeVisible();
+		await expect.element(page.getByText('Chrome · Linux')).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Save Preferences' })).toBeVisible();
+
+		const layoutCheck = await vi.waitFor(() => {
+			const overflow = document.documentElement.scrollWidth > window.innerWidth;
+			const saveBtn = document.querySelector('button[type="submit"]');
+			const saveRect = saveBtn?.getBoundingClientRect();
+			const selectEl = document.querySelector('select#pref-tz');
+			const selectRect = selectEl?.getBoundingClientRect();
+			if (!saveRect || !selectRect) throw new Error('Controls not mounted');
+			return {
+				overflow,
+				scrollWidth: document.documentElement.scrollWidth,
+				innerWidth: window.innerWidth,
+				saveHeight: saveRect.height,
+				saveRight: saveRect.right,
+				selectHeight: selectRect.height,
+				selectRight: selectRect.right
+			};
+		});
+
+		expect(layoutCheck.overflow).toBe(false);
+		expect(layoutCheck.saveHeight).toBeGreaterThanOrEqual(42);
+		expect(layoutCheck.selectHeight).toBeGreaterThanOrEqual(40);
+		expect(layoutCheck.saveRight).toBeLessThanOrEqual(390);
+		expect(layoutCheck.selectRight).toBeLessThanOrEqual(390);
 	});
 });

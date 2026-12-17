@@ -73,13 +73,17 @@
 	{#snippet actions()}
 		<button
 			type="button"
-			disabled={notifications.testCountdown > 0}
+			disabled={notifications.isTesting}
 			onclick={handleTestAlert}
 			class="rounded-lg bg-indigo-600 px-3.5 py-2 text-[12.5px] font-medium text-white tabular-nums transition-colors hover:bg-indigo-500 disabled:opacity-60"
 		>
 			{notifications.testCountdown > 0
 				? `Firing in ${notifications.testCountdown}s...`
-				: 'Test 5s Alert'}
+				: notifications.testDispatching
+					? 'Sending...'
+					: notifications.testStarting
+						? 'Preparing...'
+						: 'Test 5s Alert'}
 		</button>
 		<button
 			type="button"
@@ -212,9 +216,10 @@
 			<button
 				type="button"
 				onclick={() => (filter = key)}
-				class="rounded-md px-3 py-1.5 text-[12px] font-medium transition-all {filter === key
+				class="rounded-md border px-3 py-1.5 text-[12px] font-medium transition-colors duration-150 {filter ===
+				key
 					? 'surface-card text-indigo-500 dark:text-indigo-400'
-					: ''}"
+					: 'border-transparent'}"
 				style={filter === key ? '' : 'color: var(--text-secondary);'}
 			>
 				{label}

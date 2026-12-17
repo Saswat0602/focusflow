@@ -38,6 +38,11 @@ html.dark {
 	color-scheme: dark;
 }
 
+html {
+	scrollbar-gutter: stable;
+	-webkit-tap-highlight-color: transparent;
+}
+
 body {
 	font-family:
 		'Inter',
@@ -87,7 +92,10 @@ body {
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-	transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);
+	transition:
+		background-color 140ms ease,
+		border-color 140ms ease,
+		color 140ms ease;
 	color: transparent;
 }
 
