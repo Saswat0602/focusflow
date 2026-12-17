@@ -26,23 +26,37 @@ const ServerEnvSchema = z.object({
 	CRON_SECRET: z.string().min(32, 'CRON_SECRET must be at least 32 characters'),
 	VAPID_PUBLIC_KEY: z.string().trim().optional().default(''),
 	VAPID_PRIVATE_KEY: z.string().trim().optional().default(''),
-	VAPID_SUBJECT: z.string().trim().optional().default('')
+	VAPID_SUBJECT: z.string().trim().optional().default(''),
+	VERCEL_ORIGIN: z.string().optional().default('')
 });
 
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;
 
 let cachedEnv: ServerEnv | null = null;
 
+function stripTrailingSlashes(url: string): string {
+	return url.replace(/\/+$/, '');
+}
+
 /**
  * Parses and validates raw environment variables without logging secret values.
  */
 export function parseServerEnv(raw: Record<string, string | undefined>): ServerEnv {
+	const fallbackVercelOrigin = raw.VERCEL_PROJECT_PRODUCTION_URL
+		? `https://${stripTrailingSlashes(raw.VERCEL_PROJECT_PRODUCTION_URL)}`
+		: raw.VERCEL_URL
+			? `https://${stripTrailingSlashes(raw.VERCEL_URL)}`
+			: '';
+	const rawAuthUrl = raw.BETTER_AUTH_URL?.trim();
+
 	const result = ServerEnvSchema.safeParse({
 		MONGODB_URI: raw.MONGODB_URI,
 		MONGODB_DB_NAME: raw.MONGODB_DB_NAME || 'FocusFlow',
 		BETTER_AUTH_SECRET: raw.BETTER_AUTH_SECRET,
-		BETTER_AUTH_URL:
-			raw.BETTER_AUTH_URL || (raw.VERCEL_URL ? `https://${raw.VERCEL_URL}` : undefined),
+		BETTER_AUTH_URL: rawAuthUrl
+			? stripTrailingSlashes(rawAuthUrl)
+			: fallbackVercelOrigin || undefined,
+		VERCEL_ORIGIN: raw.VERCEL_URL ? `https://${stripTrailingSlashes(raw.VERCEL_URL)}` : '',
 		GOOGLE_CLIENT_ID: raw.GOOGLE_CLIENT_ID,
 		GOOGLE_CLIENT_SECRET: raw.GOOGLE_CLIENT_SECRET,
 		GOOGLE_REDIRECT_URI: raw.GOOGLE_REDIRECT_URI ?? '',

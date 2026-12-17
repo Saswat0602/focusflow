@@ -7,6 +7,7 @@ export const variables = defineEnvVars({
 	MONGODB_DB_NAME: { schema: optionalString },
 	BETTER_AUTH_SECRET: { schema: optionalString },
 	BETTER_AUTH_URL: { schema: optionalString },
+	VERCEL_PROJECT_PRODUCTION_URL: { schema: optionalString },
 	VERCEL_URL: { schema: optionalString },
 	GOOGLE_CLIENT_ID: { schema: optionalString },
 	GOOGLE_CLIENT_SECRET: { schema: optionalString },

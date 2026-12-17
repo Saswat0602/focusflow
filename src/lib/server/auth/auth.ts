@@ -15,6 +15,7 @@ async function createAuthInstance() {
 	const trustedOrigins = Array.from(
 		new Set([
 			env.BETTER_AUTH_URL,
+			...(env.VERCEL_ORIGIN ? [env.VERCEL_ORIGIN] : []),
 			...(dev ? ['http://localhost:5173', 'http://localhost:4173'] : [])
 		])
 	);

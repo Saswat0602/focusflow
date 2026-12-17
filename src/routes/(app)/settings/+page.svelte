@@ -3,11 +3,13 @@
 	import { wipeAllFocusFlowIdb } from '#lib/client/offline-queue.ts';
 	import { unsubscribeCurrentDevice } from '#lib/client/push-manager.ts';
 	import PageHeader from '#lib/components/layout/PageHeader.svelte';
+	import SettingRow from '#lib/components/ui/SettingRow.svelte';
+	import SettingSection from '#lib/components/ui/SettingSection.svelte';
 	import type { SafeSessionDto } from '#lib/server/auth/session-presenter.ts';
 	import { getFocusFlowContext } from '#lib/stores/context.ts';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Bell, CheckCircle2, LogOut, Mail, RefreshCw, ShieldCheck, Trash2 } from '@lucide/svelte';
+	import { CheckCircle2, LogOut, Mail, RefreshCw, Trash2 } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -76,7 +78,7 @@
 			sessions = body.sessions;
 			googleStatus = body.googleAccount;
 		} catch {
-			// Ignore
+			// Ignore transient load errors
 		}
 	}
 
@@ -128,8 +130,7 @@
 		}
 	}
 
-	async function handleVerifyOtp(e: SubmitEvent) {
-		e.preventDefault();
+	async function handleVerifyOtp() {
 		if (isVerifyingOtp || !otpCode.trim()) return;
 		isVerifyingOtp = true;
 		try {
@@ -200,12 +201,11 @@
 	}
 </script>
 
-<div class="space-y-6">
+<div class="mx-auto max-w-3xl space-y-10 pb-6">
 	<PageHeader sectionLabel="Settings">
 		{#snippet subtitle()}
 			<span>
-				Manage timezone accuracy, verified reminder email, Web Push devices, and Google OAuth
-				sessions.
+				Timezone accuracy, verified reminder email, push devices, and Google OAuth sessions.
 			</span>
 		{/snippet}
 
@@ -213,286 +213,266 @@
 			<button
 				type="button"
 				onclick={handleSignOut}
-				class="surface-card inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-[12.5px] font-medium text-rose-500 hover:border-rose-500/40 dark:text-rose-400"
+				class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] font-medium text-rose-500 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+				style="border-color: var(--border);"
 			>
-				<LogOut class="h-4 w-4" />
+				<LogOut class="h-3.5 w-3.5" />
 				<span>Sign out</span>
 			</button>
 		{/snippet}
 	</PageHeader>
 
-	<div class="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-12">
-		<!-- Left: Preferences & Email Verification -->
-		<form
-			onsubmit={handleSavePreferences}
-			class="surface-card space-y-5 rounded-xl p-4 sm:p-5 lg:col-span-7"
+	<!-- Flat Hairline-Divided Preferences Form (Zero Nested Box Clutter) -->
+	<form onsubmit={handleSavePreferences} class="space-y-9">
+		<SettingSection
+			title="Time & Schedule"
+			description="Controls daily bucket resets, countdown math, and reminder times."
 		>
-			<h2 class="text-[14px] font-semibold">Timezone &amp; Reminder Preferences</h2>
+			<SettingRow
+				label="Timezone detection"
+				forId="pref-tz-mode"
+				hint="Match your current browser timezone automatically or lock a fixed zone."
+			>
+				<select
+					id="pref-tz-mode"
+					bind:value={timezoneMode}
+					class="w-full rounded-lg border py-2 pr-9 pl-3 text-[13px] outline-none focus:border-indigo-500 sm:w-56"
+					style="background-color: var(--bg-subtle); border-color: var(--border);"
+				>
+					<option value="auto">Auto-detect</option>
+					<option value="manual">Manual fixed</option>
+				</select>
+			</SettingRow>
 
-			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-				<div class="space-y-1.5">
-					<label
-						for="pref-tz-mode"
-						class="text-[11px] font-medium tracking-wider uppercase"
-						style="color: var(--text-muted);"
-					>
-						Timezone Mode
-					</label>
-					<select
-						id="pref-tz-mode"
-						bind:value={timezoneMode}
-						class="w-full rounded-lg border py-2 pr-9 pl-3 text-[13px] outline-none focus:border-indigo-500"
-						style="background-color: var(--bg-subtle); border-color: var(--border);"
-					>
-						<option value="auto">Auto-detect from browser</option>
-						<option value="manual">Manual fixed timezone</option>
-					</select>
-				</div>
+			<SettingRow label="Active timezone" forId="pref-tz">
+				<select
+					id="pref-tz"
+					bind:value={timezoneInput}
+					disabled={timezoneMode === 'auto'}
+					class="w-full rounded-lg border py-2 pr-9 pl-3 text-[13px] outline-none focus:border-indigo-500 disabled:opacity-55 sm:w-56"
+					style="background-color: var(--bg-subtle); border-color: var(--border);"
+				>
+					{#each supportedTimezones as tz (tz)}
+						<option value={tz}>{tz}</option>
+					{/each}
+				</select>
+			</SettingRow>
+		</SettingSection>
 
-				<div class="space-y-1.5">
-					<label
-						for="pref-tz"
-						class="text-[11px] font-medium tracking-wider uppercase"
-						style="color: var(--text-muted);"
-					>
-						Active Timezone
-					</label>
-					<select
-						id="pref-tz"
-						bind:value={timezoneInput}
-						disabled={timezoneMode === 'auto'}
-						class="w-full rounded-lg border py-2 pr-9 pl-3 text-[13px] outline-none focus:border-indigo-500 disabled:opacity-60"
-						style="background-color: var(--bg-subtle); border-color: var(--border);"
-					>
-						{#each supportedTimezones as tz (tz)}
-							<option value={tz}>{tz}</option>
-						{/each}
-					</select>
-				</div>
-			</div>
-
-			<div class="space-y-1.5">
-				<div class="flex flex-wrap items-center justify-between gap-1.5">
-					<label
-						for="pref-email"
-						class="text-[11px] font-medium tracking-wider uppercase"
-						style="color: var(--text-muted);"
-					>
-						Notification Email
-					</label>
+		<SettingSection
+			title="Reminders & Alerts"
+			description="Configure email verification, alert lead times, and sound chimes."
+		>
+			<SettingRow
+				label="Notification email"
+				forId="pref-email"
+				hint="Custom non-Google addresses require a 6-digit confirmation code."
+			>
+				{#snippet meta()}
 					<span
 						class="inline-flex items-center gap-1 text-[11px] text-emerald-500 dark:text-emerald-400"
 					>
 						<CheckCircle2 class="h-3.5 w-3.5 shrink-0" />
-						<span class="truncate">Verified: {preferences.notificationEmail}</span>
+						<span>Verified</span>
 					</span>
-				</div>
+				{/snippet}
 				<input
 					id="pref-email"
 					type="email"
 					bind:value={emailInput}
 					placeholder="you@gmail.com"
-					class="w-full rounded-lg border px-3 py-2 text-[13px] outline-none focus:border-indigo-500"
+					class="w-full rounded-lg border px-3 py-2 text-[13px] outline-none focus:border-indigo-500 sm:w-64"
 					style="background-color: var(--bg-subtle); border-color: var(--border);"
 				/>
-				<p class="text-[11.5px]" style="color: var(--text-muted);">
-					Changing to a non-Google email sends a 6-digit verification code to prevent unauthorized
-					email relay.
-				</p>
-			</div>
+			</SettingRow>
 
-			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-				<div class="space-y-1.5">
-					<label
-						for="pref-offset"
-						class="text-[11px] font-medium tracking-wider uppercase"
-						style="color: var(--text-muted);"
-					>
-						Default Reminder Lead Time
-					</label>
-					<select
-						id="pref-offset"
-						bind:value={defaultOffset}
-						class="w-full rounded-lg border py-2 pr-9 pl-3 text-[13px] outline-none focus:border-indigo-500"
-						style="background-color: var(--bg-subtle); border-color: var(--border);"
-					>
-						<option value="0">At deadline</option>
-						<option value="15">15 minutes before</option>
-						<option value="30">30 minutes before</option>
-						<option value="60">1 hour before</option>
-						<option value="none">Disabled by default</option>
-					</select>
-				</div>
-
-				<div class="flex items-center justify-between pt-5">
-					<span class="text-[13px] font-medium">Alert Chime Audio</span>
-					<label class="inline-flex items-center">
-						<input type="checkbox" bind:checked={soundEnabled} class="sr-only" />
-						<span class="toggle-track"></span>
-					</label>
-				</div>
-			</div>
-
-			<div class="hairline-t flex flex-wrap items-center justify-between gap-4 pt-3">
-				<div class="flex items-center gap-5">
-					<label class="inline-flex items-center gap-2 text-[12.5px]">
-						<input type="checkbox" bind:checked={defaultWebPush} class="rounded text-indigo-600" />
-						<span>Default Web Push</span>
-					</label>
-					<label class="inline-flex items-center gap-2 text-[12.5px]">
-						<input type="checkbox" bind:checked={defaultEmail} class="rounded text-indigo-600" />
-						<span>Default Email</span>
-					</label>
-				</div>
-
-				<button
-					type="submit"
-					disabled={isSaving}
-					class="rounded-lg bg-indigo-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50"
-				>
-					{isSaving ? 'Saving...' : 'Save Preferences'}
-				</button>
-			</div>
-		</form>
-
-		<!-- Right: Pending Email OTP + Push Devices + Google Auth & Sessions -->
-		<div class="space-y-5 lg:col-span-5">
 			{#if pendingEmail}
-				<form
-					onsubmit={handleVerifyOtp}
-					class="surface-card space-y-3 rounded-xl border-indigo-500/40 p-5"
-				>
-					<div class="flex items-center gap-2 text-[13.5px] font-semibold">
-						<Mail class="h-4 w-4 text-indigo-400" />
-						<span>Verify {pendingEmail}</span>
+				<div class="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center">
+					<div class="min-w-0">
+						<div class="flex items-center gap-1.5 text-[13px] font-medium text-indigo-400">
+							<Mail class="h-3.5 w-3.5 shrink-0" />
+							<span class="truncate">Confirm {pendingEmail}</span>
+						</div>
+						<p class="mt-0.5 text-[12px]" style="color: var(--text-muted);">
+							Enter the 6-digit verification code sent to activate alerts here.
+						</p>
 					</div>
-					<p class="text-[12px]" style="color: var(--text-secondary);">
-						Enter the 6-digit verification code sent to activate this email address.
-					</p>
-					<div class="flex items-center gap-2">
+					<div class="flex shrink-0 items-center gap-2">
 						<input
 							type="text"
 							maxlength="6"
 							bind:value={otpCode}
 							placeholder="123456"
-							class="w-36 rounded-lg border px-3 py-2 text-[14px] tracking-widest tabular-nums outline-none focus:border-indigo-500"
+							class="w-28 rounded-lg border px-3 py-1.5 text-[13.5px] tracking-widest tabular-nums outline-none focus:border-indigo-500"
 							style="background-color: var(--bg-subtle); border-color: var(--border);"
 						/>
 						<button
-							type="submit"
+							type="button"
 							disabled={isVerifyingOtp}
-							class="rounded-lg bg-indigo-600 px-3.5 py-2 text-[12.5px] font-medium text-white hover:bg-indigo-500"
+							onclick={() => void handleVerifyOtp()}
+							class="rounded-lg bg-indigo-600 px-3 py-1.5 text-[12.5px] font-medium text-white hover:bg-indigo-500 disabled:opacity-60"
 						>
 							{isVerifyingOtp ? 'Verifying...' : 'Confirm'}
 						</button>
 					</div>
-				</form>
+				</div>
 			{/if}
 
-			<section class="surface-card space-y-3 rounded-xl p-5">
-				<div class="flex items-center justify-between">
-					<h2 class="flex items-center gap-2 text-[14px] font-semibold">
-						<Bell class="h-4 w-4 text-indigo-400" />
-						<span>Registered Web Push Devices</span>
-					</h2>
-					{#if notifications.pushStatus !== 'granted'}
-						<button
-							type="button"
-							onclick={() => notifications.enablePush()}
-							class="rounded-lg bg-indigo-600 px-2.5 py-1 text-[12px] font-medium text-white hover:bg-indigo-500"
-						>
-							Enable Here
-						</button>
-					{/if}
-				</div>
+			<SettingRow label="Default reminder timing" forId="pref-offset">
+				<select
+					id="pref-offset"
+					bind:value={defaultOffset}
+					class="w-full rounded-lg border py-2 pr-9 pl-3 text-[13px] outline-none focus:border-indigo-500 sm:w-56"
+					style="background-color: var(--bg-subtle); border-color: var(--border);"
+				>
+					<option value="0">At deadline</option>
+					<option value="15">15 minutes before</option>
+					<option value="30">30 minutes before</option>
+					<option value="60">1 hour before</option>
+					<option value="none">Disabled by default</option>
+				</select>
+			</SettingRow>
 
-				{#if notifications.devices.length === 0}
-					<p class="text-[12.5px]" style="color: var(--text-muted);">
-						No browser push devices registered yet.
-					</p>
-				{:else}
-					<div class="space-y-2">
-						{#each notifications.devices as device (device.id)}
-							<div
-								class="flex items-center justify-between rounded-lg px-3 py-2"
-								style="background-color: var(--bg-subtle);"
-							>
-								<div class="min-w-0">
-									<div class="truncate text-[12.5px] font-medium">{device.deviceLabel}</div>
-									<div class="text-[11px]" style="color: var(--text-muted);">
-										Updated {new Date(device.updatedAt).toLocaleDateString()}
-									</div>
-								</div>
-								<button
-									type="button"
-									onclick={() => notifications.removeDevice(device.id)}
-									class="rounded p-1.5 text-rose-400 hover:bg-rose-500/10"
-									aria-label="Remove push device"
-								>
-									<Trash2 class="h-3.5 w-3.5" />
-								</button>
-							</div>
-						{/each}
-					</div>
-				{/if}
-			</section>
-
-			<section class="surface-card space-y-3 rounded-xl p-5">
-				<div class="flex items-center justify-between">
-					<h2 class="flex items-center gap-2 text-[14px] font-semibold">
-						<ShieldCheck class="h-4 w-4 text-emerald-400" />
-						<span>Google OAuth &amp; Sessions</span>
-					</h2>
-					<button
-						type="button"
-						disabled={refreshingGoogle || !googleStatus.hasRefreshToken}
-						onclick={handleRefreshGoogleToken}
-						class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition-colors hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/5"
-						style="background-color: var(--bg-subtle);"
-					>
-						<RefreshCw class="h-3 w-3 {refreshingGoogle ? 'animate-spin' : ''}" />
-						<span>Test Refresh</span>
-					</button>
-				</div>
-
-				<div class="rounded-lg p-3 text-[12px]" style="background-color: var(--bg-subtle);">
-					<div class="flex justify-between">
-						<span style="color: var(--text-secondary);">Google Refresh Token</span>
-						<span
-							class="font-medium {googleStatus.hasRefreshToken
-								? 'text-emerald-400'
-								: 'text-amber-400'}"
-						>
-							{googleStatus.hasRefreshToken ? 'Encrypted & Active' : 'Not stored yet'}
+			<SettingRow
+				label="Alert chime sound"
+				hint="Play a subtle chime when a reminder arrives in an open tab."
+			>
+				<div class="flex sm:justify-end">
+					<label class="inline-flex cursor-pointer items-center gap-2.5">
+						<input type="checkbox" bind:checked={soundEnabled} class="sr-only" />
+						<span class="toggle-track"></span>
+						<span class="text-[12.5px]" style="color: var(--text-secondary);">
+							{soundEnabled ? 'Enabled' : 'Muted'}
 						</span>
-					</div>
+					</label>
 				</div>
+			</SettingRow>
 
-				{#if sessions.length > 1}
+			<SettingRow
+				label="Default delivery channels"
+				hint="Channels enabled automatically for newly created tasks."
+			>
+				<div class="flex flex-wrap items-center gap-4 sm:justify-end">
+					<label class="inline-flex cursor-pointer items-center gap-2 text-[13px]">
+						<input type="checkbox" bind:checked={defaultWebPush} class="rounded text-indigo-600" />
+						<span>Web Push</span>
+					</label>
+					<label class="inline-flex cursor-pointer items-center gap-2 text-[13px]">
+						<input type="checkbox" bind:checked={defaultEmail} class="rounded text-indigo-600" />
+						<span>Email</span>
+					</label>
+				</div>
+			</SettingRow>
+		</SettingSection>
+
+		<div class="flex justify-end">
+			<button
+				type="submit"
+				disabled={isSaving}
+				class="rounded-lg bg-indigo-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm transition-colors hover:bg-indigo-500 disabled:opacity-50"
+			>
+				{isSaving ? 'Saving...' : 'Save Preferences'}
+			</button>
+		</div>
+	</form>
+
+	<!-- Push Devices (Clean Hairline Rows) -->
+	<SettingSection
+		title="Push Devices"
+		description="Registered browsers authorized to receive background Web Push alerts."
+	>
+		{#snippet action()}
+			{#if notifications.pushStatus !== 'granted'}
+				<button
+					type="button"
+					onclick={() => notifications.enablePush()}
+					class="rounded-lg bg-indigo-600 px-3 py-1.5 text-[12px] font-medium text-white hover:bg-indigo-500"
+				>
+					Enable This Device
+				</button>
+			{/if}
+		{/snippet}
+
+		{#if notifications.devices.length === 0}
+			<p class="py-4 text-[13px]" style="color: var(--text-muted);">
+				No browser push devices registered yet.
+			</p>
+		{:else}
+			{#each notifications.devices as device (device.id)}
+				<div class="flex items-center justify-between gap-4 py-3.5">
+					<div class="min-w-0">
+						<div class="truncate text-[13.5px] font-medium">{device.deviceLabel}</div>
+						<div class="mt-0.5 text-[12px]" style="color: var(--text-muted);">
+							Updated {new Date(device.updatedAt).toLocaleDateString()}
+						</div>
+					</div>
 					<button
 						type="button"
-						onclick={handleRevokeOtherSessions}
-						class="w-full rounded-lg border py-1.5 text-[12px] font-medium text-rose-400 hover:bg-rose-500/10"
-						style="border-color: var(--border);"
+						onclick={() => notifications.removeDevice(device.id)}
+						class="rounded-md p-1.5 text-rose-500 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+						aria-label="Remove push device"
 					>
-						Revoke {sessions.length - 1} Other Active Session{sessions.length - 1 === 1 ? '' : 's'}
+						<Trash2 class="h-4 w-4" />
 					</button>
-				{/if}
-
-				<div class="space-y-1.5">
-					{#each sessions as s (s.id)}
-						<div
-							class="flex items-center justify-between text-[11.5px]"
-							style="color: var(--text-secondary);"
-						>
-							<span class="truncate">{s.userAgent || 'Browser Session'}</span>
-							<span class="shrink-0 tabular-nums">
-								{s.isCurrent ? 'Current' : s.maskedIp || 'Active'}
-							</span>
-						</div>
-					{/each}
 				</div>
-			</section>
-		</div>
-	</div>
+			{/each}
+		{/if}
+	</SettingSection>
+
+	<!-- Google OAuth & Sessions (Clean Hairline Rows) -->
+	<SettingSection
+		title="Account & Sessions"
+		description="Encrypted Google OAuth refresh token and active devices signed into FocusFlow."
+	>
+		{#snippet action()}
+			<button
+				type="button"
+				disabled={refreshingGoogle || !googleStatus.hasRefreshToken}
+				onclick={handleRefreshGoogleToken}
+				class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-medium transition-colors hover:border-indigo-500/40 disabled:opacity-50"
+				style="border-color: var(--border); color: var(--text-secondary);"
+			>
+				<RefreshCw class="h-3.5 w-3.5 {refreshingGoogle ? 'animate-spin' : ''}" />
+				<span>Test Refresh</span>
+			</button>
+		{/snippet}
+
+		<SettingRow label="Google refresh token" hint="Stored encrypted via Better Auth in MongoDB.">
+			<div class="flex sm:justify-end">
+				<span
+					class="text-[12.5px] font-medium {googleStatus.hasRefreshToken
+						? 'text-emerald-500 dark:text-emerald-400'
+						: 'text-amber-500 dark:text-amber-400'}"
+				>
+					{googleStatus.hasRefreshToken ? 'Encrypted & Active' : 'Not stored yet'}
+				</span>
+			</div>
+		</SettingRow>
+
+		{#each sessions as s (s.id)}
+			<div class="flex items-center justify-between gap-4 py-3.5 text-[12.5px]">
+				<span class="min-w-0 truncate" style="color: var(--text-secondary);">
+					{s.userAgent || 'Browser Session'}
+				</span>
+				<span
+					class="shrink-0 font-medium tabular-nums {s.isCurrent ? 'text-indigo-400' : ''}"
+					style={s.isCurrent ? '' : 'color: var(--text-muted);'}
+				>
+					{s.isCurrent ? 'Current session' : s.maskedIp || 'Active'}
+				</span>
+			</div>
+		{/each}
+
+		{#if sessions.length > 1}
+			<div class="flex justify-end py-3.5">
+				<button
+					type="button"
+					onclick={handleRevokeOtherSessions}
+					class="text-[12.5px] font-medium text-rose-500 hover:underline dark:text-rose-400"
+				>
+					Sign out {sessions.length - 1} other session{sessions.length - 1 === 1 ? '' : 's'}
+				</button>
+			</div>
+		{/if}
+	</SettingSection>
 </div>

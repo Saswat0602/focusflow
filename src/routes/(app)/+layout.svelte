@@ -3,6 +3,7 @@
 	import { authClient } from '#lib/auth-client.ts';
 	import { wipeAllFocusFlowIdb } from '#lib/client/offline-queue.ts';
 	import { unsubscribeCurrentDevice } from '#lib/client/push-manager.ts';
+	import MobileInstallPrompt from '#lib/components/layout/MobileInstallPrompt.svelte';
 	import SyncConflictBanner from '#lib/components/tasks/SyncConflictBanner.svelte';
 	import TaskInspectorDrawer from '#lib/components/tasks/TaskInspectorDrawer.svelte';
 	import ToastStack from '#lib/components/tasks/ToastStack.svelte';
@@ -426,15 +427,15 @@
 	</div>
 </div>
 
-<!-- Mobile Fixed Bottom Tab Bar -->
+<!-- Mobile Fixed Bottom Tab Bar (Notifications/Alerts lives in the sticky header) -->
 <nav
-	class="hairline-t pb-safe fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-5 backdrop-blur-md md:hidden"
+	class="hairline-t pb-safe fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-4 backdrop-blur-md md:hidden"
 	style="background-color: color-mix(in srgb, var(--bg-canvas) 94%, transparent);"
 	aria-label="Mobile Navigation"
 >
 	<a
 		href={resolve('/(app)')}
-		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[10.5px] font-medium"
+		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
 		style="color: {currentPath === '/' ? 'var(--accent)' : 'var(--text-muted)'};"
 	>
 		<LayoutGrid class="h-[18px] w-[18px]" />
@@ -442,7 +443,7 @@
 	</a>
 	<a
 		href={resolve('/(app)/today')}
-		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[10.5px] font-medium"
+		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
 		style="color: {currentPath === '/today' ? 'var(--accent)' : 'var(--text-muted)'};"
 	>
 		<Sun class="h-[18px] w-[18px]" />
@@ -450,7 +451,7 @@
 	</a>
 	<a
 		href={resolve('/(app)/week')}
-		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[10.5px] font-medium"
+		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
 		style="color: {currentPath === '/week' ? 'var(--accent)' : 'var(--text-muted)'};"
 	>
 		<CalendarDays class="h-[18px] w-[18px]" />
@@ -458,26 +459,14 @@
 	</a>
 	<a
 		href={resolve('/(app)/month')}
-		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[10.5px] font-medium"
+		class="flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium"
 		style="color: {currentPath === '/month' ? 'var(--accent)' : 'var(--text-muted)'};"
 	>
 		<Calendar class="h-[18px] w-[18px]" />
 		<span>Month</span>
 	</a>
-	<a
-		href={resolve('/(app)/notifications')}
-		class="relative flex min-h-[44px] flex-col items-center justify-center gap-1 text-[10.5px] font-medium"
-		style="color: {currentPath === '/notifications' ? 'var(--accent)' : 'var(--text-muted)'};"
-	>
-		<div class="relative">
-			<Bell class="h-[18px] w-[18px]" />
-			{#if notifications.unreadCount > 0}
-				<span class="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-indigo-500"></span>
-			{/if}
-		</div>
-		<span>Alerts</span>
-	</a>
 </nav>
 
+<MobileInstallPrompt />
 <TaskInspectorDrawer />
 <ToastStack />

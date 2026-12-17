@@ -30,13 +30,28 @@ describe('parseServerEnv', () => {
 		expect(withOverride.GOOGLE_REDIRECT_URI).toBe('http://localhost:5173/api/auth/google/callback');
 	});
 
-	it('falls back to https://VERCEL_URL when BETTER_AUTH_URL is unset', () => {
-		const parsed = parseServerEnv({
+	it('falls back to Vercel production/preview URL and trims trailing slashes', () => {
+		const withProd = parseServerEnv({
+			...VALID_RAW,
+			BETTER_AUTH_URL: undefined,
+			VERCEL_PROJECT_PRODUCTION_URL: 'focusflow.vercel.app/',
+			VERCEL_URL: 'focusflow-preview.vercel.app'
+		});
+		expect(withProd.BETTER_AUTH_URL).toBe('https://focusflow.vercel.app');
+		expect(withProd.VERCEL_ORIGIN).toBe('https://focusflow-preview.vercel.app');
+
+		const withPreviewOnly = parseServerEnv({
 			...VALID_RAW,
 			BETTER_AUTH_URL: undefined,
 			VERCEL_URL: 'focusflow-preview.vercel.app'
 		});
-		expect(parsed.BETTER_AUTH_URL).toBe('https://focusflow-preview.vercel.app');
+		expect(withPreviewOnly.BETTER_AUTH_URL).toBe('https://focusflow-preview.vercel.app');
+
+		const withTrailingSlash = parseServerEnv({
+			...VALID_RAW,
+			BETTER_AUTH_URL: 'https://focusflow.example.com/'
+		});
+		expect(withTrailingSlash.BETTER_AUTH_URL).toBe('https://focusflow.example.com');
 	});
 
 	it('rejects short secrets without leaking secret values in the error message', () => {

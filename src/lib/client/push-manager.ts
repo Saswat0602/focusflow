@@ -1,5 +1,7 @@
 export type PushPermissionStatus = 'unsupported' | 'default' | 'granted' | 'denied';
 
+export const INSTALL_DISMISS_STORAGE_KEY = 'focusflow_pwa_install_dismissed_at';
+
 export interface PushDeviceSummary {
 	id: string;
 	deviceLabel: string;
