@@ -8,7 +8,6 @@ import { NotificationsStore } from '#lib/stores/notifications.svelte.ts';
 import { PreferencesStore } from '#lib/stores/preferences.svelte.ts';
 import { TasksStore } from '#lib/stores/tasks.svelte.ts';
 import { FOCUSFLOW_CTX_KEY, type FocusFlowContext } from '#lib/stores/context.ts';
-import type { PageProps } from './$types';
 import SettingsPage from './+page.svelte';
 
 describe('Settings +page.svelte', () => {
@@ -62,30 +61,7 @@ describe('Settings +page.svelte', () => {
 			userName: 'Saswat Ranjan'
 		};
 
-		const prefsSnapshot = {
-			theme: 'dark' as const,
-			timezone: 'Asia/Kolkata',
-			timezoneMode: 'auto' as const,
-			soundEnabled: true,
-			notificationEmail: 'saswat@example.com',
-			notificationEmailVerified: true,
-			defaultChannels: { webPush: true, email: true },
-			defaultReminderOffsetMinutes: 15
-		};
-
-		const dataProp: PageProps['data'] = {
-			user: { id: 'u1', name: 'Saswat Ranjan', email: 'saswat@example.com', image: null },
-			dbUnavailable: false,
-			initialTasks: [],
-			initialPreferences: prefsSnapshot,
-			prefs: {
-				...prefsSnapshot,
-				pendingEmail: null
-			}
-		};
-
 		await render(SettingsPage, {
-			props: { data: dataProp, params: {}, form: null },
 			context: new Map([[FOCUSFLOW_CTX_KEY, ctx]])
 		});
 
@@ -146,6 +122,7 @@ describe('Settings +page.svelte', () => {
 			soundEnabled: true,
 			notificationEmail: 'saswat@example.com',
 			notificationEmailVerified: true,
+			pendingEmail: 'alerts@example.com',
 			defaultChannels: { webPush: true, email: true },
 			defaultReminderOffsetMinutes: 15
 		});
@@ -162,32 +139,7 @@ describe('Settings +page.svelte', () => {
 			userName: 'Saswat Ranjan'
 		};
 
-		const prefsSnapshot = {
-			theme: 'dark' as const,
-			timezone: 'Asia/Kolkata',
-			timezoneMode: 'manual' as const,
-			soundEnabled: true,
-			notificationEmail: 'saswat@example.com',
-			notificationEmailVerified: true,
-			defaultChannels: { webPush: true, email: true },
-			defaultReminderOffsetMinutes: 15
-		};
-
 		await render(SettingsPage, {
-			props: {
-				data: {
-					user: { id: 'u1', name: 'Saswat Ranjan', email: 'saswat@example.com', image: null },
-					dbUnavailable: false,
-					initialTasks: [],
-					initialPreferences: prefsSnapshot,
-					prefs: {
-						...prefsSnapshot,
-						pendingEmail: 'alerts@example.com'
-					}
-				},
-				params: {},
-				form: null
-			},
 			context: new Map([[FOCUSFLOW_CTX_KEY, ctx]])
 		});
 

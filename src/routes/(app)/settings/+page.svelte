@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import PageHeader from '#lib/components/layout/PageHeader.svelte';
 	import SignOutConfirmModal from '#lib/components/layout/SignOutConfirmModal.svelte';
 	import SettingRow from '#lib/components/ui/SettingRow.svelte';
@@ -7,20 +7,21 @@
 	import type { SafeSessionDto } from '#lib/server/auth/session-presenter.ts';
 	import { getFocusFlowContext } from '#lib/stores/context.ts';
 	import { CheckCircle2, Download, LogOut, Mail, RefreshCw, Trash2 } from '@lucide/svelte';
-	import type { PageProps } from './$types';
-
-	let { data }: PageProps = $props();
 
 	const { notifications, preferences, tasks, install, requestSignOut } = getFocusFlowContext();
 	let localSignOutOpen = $state(false);
 
-	let emailInput = $state('');
-	let pendingEmail = $state<string | null>(null);
+	let emailInput = $state(preferences.notificationEmail);
+	let pendingEmail = $state<string | null>(preferences.pendingEmail);
 	let otpCode = $state('');
-	let soundEnabled = $state(true);
-	let defaultOffset = $state('15');
-	let defaultWebPush = $state(true);
-	let defaultEmail = $state(true);
+	let soundEnabled = $state(preferences.soundEnabled);
+	let defaultOffset = $state(
+		preferences.defaultReminderOffsetMinutes === null
+			? 'none'
+			: String(preferences.defaultReminderOffsetMinutes)
+	);
+	let defaultWebPush = $state(preferences.defaultChannels.webPush);
+	let defaultEmail = $state(preferences.defaultChannels.email);
 	let isSaving = $state(false);
 	let isVerifyingOtp = $state(false);
 
@@ -61,24 +62,6 @@
 								: '';
 		return os ? `${browser} · ${os}` : browser;
 	}
-
-	$effect(() => {
-		const serverPrefs = data.prefs;
-		untrack(() => {
-			if (serverPrefs) {
-				preferences.hydrate(serverPrefs);
-				pendingEmail = serverPrefs.pendingEmail;
-			}
-			emailInput = preferences.notificationEmail;
-			soundEnabled = preferences.soundEnabled;
-			defaultOffset =
-				preferences.defaultReminderOffsetMinutes === null
-					? 'none'
-					: String(preferences.defaultReminderOffsetMinutes);
-			defaultWebPush = preferences.defaultChannels.webPush;
-			defaultEmail = preferences.defaultChannels.email;
-		});
-	});
 
 	onMount(() => {
 		void loadSessions();

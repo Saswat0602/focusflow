@@ -64,7 +64,6 @@ body {
 	color: var(--text-primary);
 	min-height: 100dvh;
 	overscroll-behavior-y: none;
-	overflow-x: hidden;
 }
 
 .tabular-nums {

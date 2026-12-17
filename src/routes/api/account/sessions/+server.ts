@@ -20,43 +20,41 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 		return json({ error: 'Unauthorized' }, { status: 401 });
 	}
 
-	const auth = await getAuth();
-	const [sessions, accounts, db] = await Promise.all([
+	const [auth, db] = await Promise.all([getAuth(), getDb()]);
+	const [sessions, rawAccount] = await Promise.all([
 		auth.api.listSessions({ headers: request.headers }),
-		auth.api.listUserAccounts({ headers: request.headers }),
-		getDb()
-	]);
-
-	const googleAccountSummary = accounts.find((a) => a.providerId === 'google') ?? null;
-	let hasRefreshToken = false;
-	let accessTokenExpiresAt: string | null = null;
-
-	if (googleAccountSummary) {
-		const rawAccount = await db
+		db
 			.collection<{
 				refreshToken?: string | null;
 				accessTokenExpiresAt?: Date | string | null;
+				scope?: string | null;
 			}>('account')
 			.findOne(
 				{ userId: locals.user.id, providerId: 'google' },
-				{ projection: { refreshToken: 1, accessTokenExpiresAt: 1 } }
-			);
-		hasRefreshToken = Boolean(rawAccount?.refreshToken);
-		if (
-			rawAccount?.accessTokenExpiresAt instanceof Date ||
-			typeof rawAccount?.accessTokenExpiresAt === 'string'
-		) {
-			accessTokenExpiresAt = new Date(rawAccount.accessTokenExpiresAt).toISOString();
-		}
+				{ projection: { refreshToken: 1, accessTokenExpiresAt: 1, scope: 1 } }
+			)
+	]);
+
+	const hasRefreshToken = Boolean(rawAccount?.refreshToken);
+	let accessTokenExpiresAt: string | null = null;
+	if (
+		rawAccount?.accessTokenExpiresAt instanceof Date ||
+		typeof rawAccount?.accessTokenExpiresAt === 'string'
+	) {
+		accessTokenExpiresAt = new Date(rawAccount.accessTokenExpiresAt).toISOString();
 	}
+	const scopes =
+		typeof rawAccount?.scope === 'string' && rawAccount.scope.trim().length > 0
+			? rawAccount.scope.split(/[\s,]+/).filter(Boolean)
+			: [];
 
 	return json({
 		sessions: sanitizeSessionList(sessions, locals.session.id),
-		googleAccount: googleAccountSummary
+		googleAccount: rawAccount
 			? {
 					connected: true,
 					hasRefreshToken,
-					scopes: googleAccountSummary.scopes,
+					scopes,
 					accessTokenExpiresAt
 				}
 			: { connected: false, hasRefreshToken: false, scopes: [], accessTokenExpiresAt: null }

@@ -10,6 +10,7 @@ export interface PreferencesSnapshot {
 	soundEnabled: boolean;
 	notificationEmail: string;
 	notificationEmailVerified: boolean;
+	pendingEmail?: string | null;
 	defaultChannels: {
 		webPush: boolean;
 		email: boolean;
@@ -24,6 +25,7 @@ export class PreferencesStore {
 	soundEnabled = $state<boolean>(true);
 	notificationEmail = $state<string>('');
 	notificationEmailVerified = $state<boolean>(true);
+	pendingEmail = $state<string | null>(null);
 	defaultChannels = $state<{ webPush: boolean; email: boolean }>({ webPush: true, email: true });
 	defaultReminderOffsetMinutes = $state<number | null>(15);
 
@@ -38,6 +40,9 @@ export class PreferencesStore {
 		this.soundEnabled = snapshot.soundEnabled;
 		this.notificationEmail = snapshot.notificationEmail;
 		this.notificationEmailVerified = snapshot.notificationEmailVerified;
+		if (snapshot.pendingEmail !== undefined) {
+			this.pendingEmail = snapshot.pendingEmail;
+		}
 		this.defaultChannels = { ...snapshot.defaultChannels };
 		this.defaultReminderOffsetMinutes = snapshot.defaultReminderOffsetMinutes;
 	}

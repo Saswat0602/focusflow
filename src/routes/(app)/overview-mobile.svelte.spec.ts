@@ -70,4 +70,30 @@ describe('Overview +page.svelte mobile responsiveness', () => {
 		// Compact 1-row 3-column summary strip instead of 260px+ vertically stacked cards
 		expect(bounds.stripHeight).toBeLessThanOrEqual(80);
 	});
+
+	it('allows vertical scrolling on tall mobile and desktop pages without horizontal overflow', async () => {
+		const wrapper = document.createElement('div');
+		wrapper.className = 'flex min-h-dvh w-full overflow-x-clip';
+		wrapper.innerHTML = '<div style="height: 2400px; width: 100%;"></div>';
+		document.body.appendChild(wrapper);
+
+		try {
+			for (const [width, height] of [
+				[390, 844],
+				[1280, 800]
+			] as const) {
+				await page.viewport(width, height);
+				window.scrollTo(0, 0);
+				window.scrollBy(0, 400);
+
+				await vi.waitFor(() => {
+					expect(window.scrollY).toBeGreaterThanOrEqual(300);
+					expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+				});
+			}
+		} finally {
+			window.scrollTo(0, 0);
+			wrapper.remove();
+		}
+	});
 });

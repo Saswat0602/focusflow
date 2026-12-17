@@ -21,6 +21,7 @@ export const load: LayoutServerLoad = async ({ locals, url, cookies }) => {
 		soundEnabled: true,
 		notificationEmail: locals.user.email,
 		notificationEmailVerified: true,
+		pendingEmail: null,
 		defaultChannels: { webPush: true, email: true },
 		defaultReminderOffsetMinutes: 15
 	};
@@ -38,6 +39,7 @@ export const load: LayoutServerLoad = async ({ locals, url, cookies }) => {
 				soundEnabled?: boolean;
 				notificationEmail?: string;
 				notificationEmailVerified?: boolean;
+				pendingEmailVerification?: { email?: string | null } | null;
 				defaultChannels?: { webPush: boolean; email: boolean };
 				defaultReminderOffsetMinutes?: number | null;
 			}>('user_preferences')
@@ -50,6 +52,7 @@ export const load: LayoutServerLoad = async ({ locals, url, cookies }) => {
 			initialPreferences.soundEnabled = prefDoc.soundEnabled ?? true;
 			initialPreferences.notificationEmail = prefDoc.notificationEmail || locals.user.email;
 			initialPreferences.notificationEmailVerified = prefDoc.notificationEmailVerified ?? true;
+			initialPreferences.pendingEmail = prefDoc.pendingEmailVerification?.email ?? null;
 			if (prefDoc.defaultChannels) {
 				initialPreferences.defaultChannels = prefDoc.defaultChannels;
 			}
