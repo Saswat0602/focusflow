@@ -21,6 +21,13 @@ describe('parseServerEnv', () => {
 		expect(parsed.MONGODB_DB_NAME).toBe('FocusFlow');
 		expect(parsed.SMTP_PORT).toBe(587);
 		expect(parsed.VAPID_PUBLIC_KEY).toBe('');
+		expect(parsed.GOOGLE_REDIRECT_URI).toBe('');
+
+		const withOverride = parseServerEnv({
+			...VALID_RAW,
+			GOOGLE_REDIRECT_URI: 'http://localhost:5173/api/auth/google/callback'
+		});
+		expect(withOverride.GOOGLE_REDIRECT_URI).toBe('http://localhost:5173/api/auth/google/callback');
 	});
 
 	it('falls back to https://VERCEL_URL when BETTER_AUTH_URL is unset', () => {

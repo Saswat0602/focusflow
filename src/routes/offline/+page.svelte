@@ -12,7 +12,7 @@
 		</p>
 		<button
 			type="button"
-			onclick={() => window.location.reload()}
+			data-offline-retry
 			class="mt-6 w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-[13.5px] font-medium text-white transition-colors hover:bg-indigo-500"
 		>
 			Retry Connection

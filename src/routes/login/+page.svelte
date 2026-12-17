@@ -38,6 +38,11 @@
 			if (res?.error) {
 				errorMessage = res.error.message || 'Unable to sign in with Google.';
 				isSigningIn = false;
+			} else if (res?.data && 'url' in res.data && typeof res.data.url === 'string') {
+				window.location.assign(res.data.url);
+			} else {
+				errorMessage = 'Did not receive Google authorization URL. Please try again.';
+				isSigningIn = false;
 			}
 		} catch (err) {
 			errorMessage =

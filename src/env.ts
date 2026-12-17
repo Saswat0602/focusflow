@@ -10,6 +10,7 @@ export const variables = defineEnvVars({
 	VERCEL_URL: { schema: optionalString },
 	GOOGLE_CLIENT_ID: { schema: optionalString },
 	GOOGLE_CLIENT_SECRET: { schema: optionalString },
+	GOOGLE_REDIRECT_URI: { schema: optionalString },
 	EMAIL_USER: { schema: optionalString },
 	EMAIL_PASS: { schema: optionalString },
 	SMTP_HOST: { schema: optionalString },

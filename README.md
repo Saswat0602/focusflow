@@ -39,6 +39,7 @@ Copy `.env.example` to `.env` and fill in your values:
 | `BETTER_AUTH_URL`      | App origin (`http://localhost:5173` locally, `https://your-app.vercel.app`) |
 | `GOOGLE_CLIENT_ID`     | Google Cloud OAuth 2.0 Client ID                                            |
 | `GOOGLE_CLIENT_SECRET` | Google Cloud OAuth 2.0 Client Secret                                        |
+| `GOOGLE_REDIRECT_URI`  | Optional override if your client uses `/api/auth/google/callback`           |
 | `EMAIL_USER`           | Gmail account address for SMTP delivery                                     |
 | `EMAIL_PASS`           | Gmail App Password (16 characters, not regular Google password)             |
 | `SMTP_HOST`            | `smtp.gmail.com`                                                            |
@@ -66,7 +67,7 @@ In **Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Clie
   - `http://localhost:5173`
   - `https://<your-vercel-domain>`
 - Authorized redirect URIs:
-  - `http://localhost:5173/api/auth/callback/google`
+  - `http://localhost:5173/api/auth/callback/google` (or set `GOOGLE_REDIRECT_URI` if using `/api/auth/google/callback`)
   - `https://<your-vercel-domain>/api/auth/callback/google`
 
 ### 3. Deploy to Vercel & Cron Reminders

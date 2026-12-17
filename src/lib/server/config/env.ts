@@ -15,6 +15,10 @@ const ServerEnvSchema = z.object({
 	BETTER_AUTH_URL: z.url('BETTER_AUTH_URL must be a valid URL'),
 	GOOGLE_CLIENT_ID: z.string().trim().min(1, 'GOOGLE_CLIENT_ID is required'),
 	GOOGLE_CLIENT_SECRET: z.string().trim().min(1, 'GOOGLE_CLIENT_SECRET is required'),
+	GOOGLE_REDIRECT_URI: z
+		.union([z.url(), z.literal('')])
+		.optional()
+		.default(''),
 	EMAIL_USER: z.email('EMAIL_USER must be a valid email'),
 	EMAIL_PASS: z.string().min(1, 'EMAIL_PASS is required'),
 	SMTP_HOST: z.string().trim().min(1, 'SMTP_HOST is required').default('smtp.gmail.com'),
@@ -41,6 +45,7 @@ export function parseServerEnv(raw: Record<string, string | undefined>): ServerE
 			raw.BETTER_AUTH_URL || (raw.VERCEL_URL ? `https://${raw.VERCEL_URL}` : undefined),
 		GOOGLE_CLIENT_ID: raw.GOOGLE_CLIENT_ID,
 		GOOGLE_CLIENT_SECRET: raw.GOOGLE_CLIENT_SECRET,
+		GOOGLE_REDIRECT_URI: raw.GOOGLE_REDIRECT_URI ?? '',
 		EMAIL_USER: raw.EMAIL_USER,
 		EMAIL_PASS: raw.EMAIL_PASS,
 		SMTP_HOST: raw.SMTP_HOST || 'smtp.gmail.com',

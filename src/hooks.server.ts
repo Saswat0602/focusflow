@@ -65,6 +65,22 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 
 	const auth = await getAuth();
+
+	// Support Google OAuth clients registered with /api/auth/google/callback alongside Better Auth's /api/auth/callback/google
+	if (pathname === '/api/auth/google/callback') {
+		const targetUrl = new URL(event.url);
+		targetUrl.pathname = '/api/auth/callback/google';
+		const forwardedRequest = new Request(targetUrl, {
+			method: event.request.method,
+			headers: event.request.headers,
+			...(event.request.method !== 'GET' && event.request.method !== 'HEAD'
+				? { body: await event.request.arrayBuffer() }
+				: {})
+		});
+		const authResponse = await auth.handler(forwardedRequest);
+		return withSecurityHeaders(authResponse, { noStore: true });
+	}
+
 	const sessionResult = await auth.api.getSession({
 		headers: event.request.headers
 	});

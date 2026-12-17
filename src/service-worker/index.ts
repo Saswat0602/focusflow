@@ -5,11 +5,15 @@ import { assets, immutable, prerendered } from '$app/manifest';
 const CACHE_NAME = `focusflow-static-${version}`;
 const OFFLINE_FALLBACK = '/offline';
 
+function withLeadingSlash(assetPath: string): string {
+	return assetPath.startsWith('/') ? assetPath : `/${assetPath}`;
+}
+
 const PRECACHE_ASSETS: string[] = Array.from(
 	new Set([
-		...immutable.map((item) => item.path),
-		...assets.map((item) => item.path),
-		...prerendered.map((item) => item.path)
+		...immutable.map((item) => withLeadingSlash(item.path)),
+		...assets.map((item) => withLeadingSlash(item.path)),
+		...prerendered.map((item) => withLeadingSlash(item.path))
 	])
 );
 

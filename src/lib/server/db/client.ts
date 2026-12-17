@@ -5,24 +5,53 @@ declare global {
 	var __focusflowMongoClientPromise: Promise<MongoClient> | undefined;
 }
 
+const CONNECT_MAX_ATTEMPTS = 5;
+const RETRY_BASE_DELAY_MS = 250;
+
+function sleep(ms: number): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function connectWithRetry(uri: string): Promise<MongoClient> {
+	let lastError: unknown;
+
+	for (let attempt = 1; attempt <= CONNECT_MAX_ATTEMPTS; attempt += 1) {
+		const client = new MongoClient(uri, {
+			maxPoolSize: 10,
+			minPoolSize: 2,
+			maxIdleTimeMS: 180_000,
+			serverSelectionTimeoutMS: 12_000,
+			connectTimeoutMS: 8_000,
+			socketTimeoutMS: 20_000
+		});
+
+		try {
+			await client.connect();
+			return client;
+		} catch (err: unknown) {
+			lastError = err;
+			await client.close().catch(() => undefined);
+			if (attempt < CONNECT_MAX_ATTEMPTS) {
+				await sleep(RETRY_BASE_DELAY_MS * attempt);
+			}
+		}
+	}
+
+	throw lastError instanceof Error ? lastError : new Error('Failed to connect to MongoDB Atlas');
+}
+
 /**
  * Returns a shared singleton MongoClient suitable for Vite HMR and Vercel serverless reuse.
  */
 export function getMongoClient(): Promise<MongoClient> {
 	if (!globalThis.__focusflowMongoClientPromise) {
 		const { MONGODB_URI } = getServerEnv();
-		const client = new MongoClient(MONGODB_URI, {
-			maxPoolSize: 10,
-			minPoolSize: 0,
-			serverSelectionTimeoutMS: 5000,
-			connectTimeoutMS: 5000,
-			socketTimeoutMS: 15000
-		});
-
-		globalThis.__focusflowMongoClientPromise = client.connect().catch((err: unknown) => {
-			globalThis.__focusflowMongoClientPromise = undefined;
-			throw err;
-		});
+		globalThis.__focusflowMongoClientPromise = connectWithRetry(MONGODB_URI).catch(
+			(err: unknown) => {
+				globalThis.__focusflowMongoClientPromise = undefined;
+				throw err;
+			}
+		);
 	}
 
 	return globalThis.__focusflowMongoClientPromise;

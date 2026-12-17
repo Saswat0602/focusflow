@@ -42,6 +42,7 @@ async function createAuthInstance() {
 			google: {
 				clientId: env.GOOGLE_CLIENT_ID,
 				clientSecret: env.GOOGLE_CLIENT_SECRET,
+				...(env.GOOGLE_REDIRECT_URI ? { redirectURI: env.GOOGLE_REDIRECT_URI } : {}),
 				accessType: 'offline',
 				prompt: 'select_account consent'
 			}
