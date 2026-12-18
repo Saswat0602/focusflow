@@ -98,7 +98,8 @@ export interface DispatchSummary {
 const STALE_LOCK_MS = 5 * 60 * 1000;
 const MAX_ATTEMPTS = 3;
 export const OVERDUE_FOLLOWUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
-const MAX_OVERDUE_FOLLOWUP_SLOTS = 12;
+// Backed-off follow-up slots (6h, 24h, 48h) to avoid triggering Gmail bulk/spam heuristics
+const OVERDUE_FOLLOWUP_SLOTS = new Set([1, 4, 8]);
 
 export function formatOverdueDuration(elapsedMs: number): string {
 	const totalMinutes = Math.max(1, Math.floor(elapsedMs / 60_000));
@@ -153,8 +154,8 @@ function buildReminderPushCopy(
 }
 
 /**
- * Enqueues deterministic 6-hour follow-up reminders for active uncompleted tasks whose deadlines
- * have passed, ensuring overdue tasks continue notifying via both Web Push and Email until done.
+ * Enqueues deterministic backed-off follow-up reminders (6h, 24h, 48h) for active uncompleted
+ * tasks whose deadlines have passed without spamming recipients' inboxes.
  */
 export async function enqueueOverdueFollowUpReminders(
 	db: Db,
@@ -184,7 +185,7 @@ export async function enqueueOverdueFollowUpReminders(
 		if (!task.deadlineAt) continue;
 		const elapsedMs = now.getTime() - task.deadlineAt.getTime();
 		const slot = Math.floor(elapsedMs / OVERDUE_FOLLOWUP_INTERVAL_MS);
-		if (slot < 1 || slot > MAX_OVERDUE_FOLLOWUP_SLOTS) continue;
+		if (!OVERDUE_FOLLOWUP_SLOTS.has(slot)) continue;
 
 		const existingActive = await remindersCol.findOne({
 			userId: task.userId,
@@ -382,6 +383,7 @@ export async function dispatchDueReminders(
 			shouldSendPush ? sendPushFn(claimed.userId, pushPayload) : Promise.resolve(null),
 			shouldSendEmail && recipientEmail
 				? sendEmailFn({
+						userId: claimed.userId,
 						toEmail: recipientEmail,
 						taskId: task._id,
 						taskTitle: task.title,

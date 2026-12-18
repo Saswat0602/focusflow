@@ -517,5 +517,14 @@ describe('cron bearer auth & atomic reminder dispatcher', () => {
 		expect(second.sent).toBe(0);
 		expect(sendPush).toHaveBeenCalledTimes(1);
 		expect(sendEmail).toHaveBeenCalledTimes(1);
+
+		// 12h slot (slot 2) is intentionally skipped to avoid Gmail spam throttling
+		const twelveHoursLater = new Date('2026-12-18T18:05:00.000Z');
+		const skipped = await dispatchDueReminders(
+			{ now: twelveHoursLater },
+			{ db: fakeDb, sendPush, sendEmail }
+		);
+		expect(skipped.sent).toBe(0);
+		expect(sendEmail).toHaveBeenCalledTimes(1);
 	});
 });

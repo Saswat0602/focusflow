@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { buildReminderEmailContent, escapeHtml, sanitizeHeaderText } from './email-sender.ts';
+import {
+	buildMailHeaders,
+	buildReminderEmailContent,
+	escapeHtml,
+	sanitizeHeaderText
+} from './email-sender.ts';
+import {
+	buildHttpsUnsubscribeUrl,
+	createUnsubscribeToken,
+	verifyUnsubscribeToken
+} from './unsubscribe-token.ts';
 
 describe('email-sender sanitization and templates', () => {
 	it('strips CRLF and control characters from email subjects to prevent header injection', () => {
@@ -48,5 +58,50 @@ describe('email-sender sanitization and templates', () => {
 		expect(content.html).toContain('Overdue by 6h');
 		expect(content.html).toContain('Send PDF to finance');
 		expect(content.text).toContain('Overdue by 6h');
+	});
+
+	it('includes settings and unsubscribe links in reminder content and headers', () => {
+		const unsubscribeUrl = 'https://focusflow.vercel.app/api/notifications/unsubscribe?token=abc';
+		const content = buildReminderEmailContent({
+			toEmail: 'user@gmail.com',
+			taskId: 'task-456',
+			taskTitle: 'Pay rent',
+			taskDescription: '',
+			priority: 'medium',
+			status: 'not_started',
+			deadlineAt: null,
+			timezone: 'Asia/Kolkata',
+			appBaseUrl: 'https://focusflow.vercel.app',
+			unsubscribeUrl
+		});
+
+		expect(content.html).toContain('https://focusflow.vercel.app/settings');
+		expect(content.html).toContain(unsubscribeUrl);
+		expect(content.text).toContain('Manage reminders: https://focusflow.vercel.app/settings');
+		expect(content.text).toContain(`Unsubscribe: ${unsubscribeUrl}`);
+
+		const httpsHeaders = buildMailHeaders('sender@gmail.com', unsubscribeUrl);
+		expect(httpsHeaders['Auto-Submitted']).toBe('auto-generated');
+		expect(httpsHeaders['List-Unsubscribe']).toContain(`<${unsubscribeUrl}>`);
+		expect(httpsHeaders['List-Unsubscribe']).toContain('<mailto:sender@gmail.com?subject=Unsubscribe>');
+		expect(httpsHeaders['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+
+		const localHeaders = buildMailHeaders('sender@gmail.com', null);
+		expect(localHeaders['List-Unsubscribe']).toBe('<mailto:sender@gmail.com?subject=Unsubscribe>');
+		expect(localHeaders['List-Unsubscribe-Post']).toBeUndefined();
+	});
+
+	it('signs and verifies unsubscribe tokens and only generates HTTPS URLs', () => {
+		const secret = 'x'.repeat(32);
+		const token = createUnsubscribeToken('user-123', secret);
+		expect(verifyUnsubscribeToken(token, secret)).toBe('user-123');
+		expect(verifyUnsubscribeToken(`${token}tampered`, secret)).toBeNull();
+		expect(verifyUnsubscribeToken(token, 'y'.repeat(32))).toBeNull();
+		expect(verifyUnsubscribeToken(null, secret)).toBeNull();
+
+		expect(buildHttpsUnsubscribeUrl('http://localhost:5173', 'user-123', secret)).toBeNull();
+		expect(buildHttpsUnsubscribeUrl('https://focusflow.vercel.app', 'user-123', secret)).toMatch(
+			/^https:\/\/focusflow\.vercel\.app\/api\/notifications\/unsubscribe\?token=/
+		);
 	});
 });

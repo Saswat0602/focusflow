@@ -220,3 +220,39 @@ export async function confirmNotificationEmailOtp(
 		prefs: toDto(updated ?? doc)
 	};
 }
+
+/**
+ * Disables email reminders for a user across preferences, active tasks, and pending reminders.
+ * Used by the signed RFC 8058 one-click unsubscribe endpoint.
+ */
+export async function disableEmailRemindersForUser(
+	userId: string,
+	dbOverride?: Db
+): Promise<void> {
+	const db = dbOverride ?? (await getDb());
+	const now = new Date();
+
+	await Promise.all([
+		db.collection<UserPreferencesDocument>('user_preferences').updateOne(
+			{ _id: userId },
+			{
+				$set: {
+					'defaultChannels.email': false,
+					updatedAt: now
+				}
+			}
+		),
+		db
+			.collection('tasks')
+			.updateMany(
+				{ userId, deletedAt: null, status: { $ne: 'completed' }, 'channels.email': true },
+				{ $set: { 'channels.email': false, updatedAt: now } }
+			),
+		db
+			.collection('task_reminders')
+			.updateMany(
+				{ userId, deletedAt: null, status: 'pending', 'channels.email': true },
+				{ $set: { 'channels.email': false, emailState: 'skipped', updatedAt: now } }
+			)
+	]);
+}

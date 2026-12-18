@@ -2,6 +2,7 @@ import nodemailer, { type Transporter } from 'nodemailer';
 import { getServerEnv } from '#lib/server/config/env.ts';
 import type { TaskPriority, TaskStatus } from '#lib/domain/task.ts';
 import { formatZonedDateTime } from '#lib/domain/local-datetime.ts';
+import { buildHttpsUnsubscribeUrl } from './unsubscribe-token.ts';
 
 let cachedTransporter: Transporter | null = null;
 
@@ -60,6 +61,48 @@ export interface ReminderEmailParams {
 	timezone: string;
 	appBaseUrl: string;
 	overdueLabel?: string | null;
+	userId?: string;
+	unsubscribeUrl?: string | null;
+}
+
+export function buildMailHeaders(
+	senderEmail: string,
+	unsubscribeUrl?: string | null
+): Record<string, string> {
+	const cleanSender = sanitizeHeaderText(senderEmail);
+	const headers: Record<string, string> = {
+		'Auto-Submitted': 'auto-generated',
+		'X-Auto-Response-Suppress': 'OOF, AutoReply'
+	};
+
+	if (unsubscribeUrl && unsubscribeUrl.startsWith('https://')) {
+		headers['List-Unsubscribe'] = `<${unsubscribeUrl}>, <mailto:${cleanSender}?subject=Unsubscribe>`;
+		headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
+	} else {
+		headers['List-Unsubscribe'] = `<mailto:${cleanSender}?subject=Unsubscribe>`;
+	}
+
+	return headers;
+}
+
+function buildFooterText(settingsUrl: string, unsubscribeUrl?: string | null): string {
+	const lines = [
+		`\nYou received this email because email reminders are enabled for your FocusFlow account.`,
+		`Manage reminders: ${settingsUrl}`
+	];
+	if (unsubscribeUrl) {
+		lines.push(`Unsubscribe: ${unsubscribeUrl}`);
+	}
+	return lines.join('\n');
+}
+
+function buildFooterHtml(settingsUrl: string, unsubscribeUrl?: string | null): string {
+	const unsubscribeLink = unsubscribeUrl
+		? ` · <a href="${escapeHtml(unsubscribeUrl)}" style="color:#4F46E5;text-decoration:underline;">Unsubscribe</a>`
+		: '';
+	return `You are receiving this reminder from FocusFlow because email notifications are turned on for this task.
+              <br />
+              <a href="${escapeHtml(settingsUrl)}" style="color:#4F46E5;text-decoration:underline;">Manage reminder settings</a>${unsubscribeLink}`;
 }
 
 export function buildReminderEmailContent(params: ReminderEmailParams): {
@@ -84,6 +127,8 @@ export function buildReminderEmailContent(params: ReminderEmailParams): {
 	const taskUrl = isTestAlert
 		? `${baseUrl}/notifications`
 		: `${baseUrl}/today?task=${encodeURIComponent(params.taskId)}`;
+	const settingsUrl = `${baseUrl}/settings`;
+	const unsubscribeUrl = params.unsubscribeUrl ?? null;
 
 	const eyebrowText = isTestAlert
 		? 'FocusFlow · Test Notification'
@@ -103,7 +148,8 @@ export function buildReminderEmailContent(params: ReminderEmailParams): {
 		cleanTitle,
 		params.taskDescription ? `\n${params.taskDescription}` : '',
 		`\n${scheduleLine}`,
-		`\nOpen in FocusFlow: ${taskUrl}`
+		`\nOpen in FocusFlow: ${taskUrl}`,
+		buildFooterText(settingsUrl, unsubscribeUrl)
 	]
 		.filter(Boolean)
 		.join('\n');
@@ -144,8 +190,8 @@ export function buildReminderEmailContent(params: ReminderEmailParams): {
             </td>
           </tr>
           <tr>
-            <td style="padding:14px 28px;background-color:#F9FAFB;border-top:1px solid #F3F4F6;font-size:12px;color:#6B7280;">
-              Sent automatically by FocusFlow so you never miss a scheduled task or overdue follow-up.
+            <td style="padding:14px 28px;background-color:#F9FAFB;border-top:1px solid #F3F4F6;font-size:12px;line-height:1.5;color:#6B7280;">
+              ${buildFooterHtml(settingsUrl, unsubscribeUrl)}
             </td>
           </tr>
         </table>
@@ -163,17 +209,24 @@ export async function sendTaskReminderEmail(
 ): Promise<{ ok: true; messageId: string } | { ok: false; error: string }> {
 	try {
 		const env = getServerEnv();
+		const unsubscribeUrl =
+			params.userId && params.taskId !== 'test-alert'
+				? buildHttpsUnsubscribeUrl(env.BETTER_AUTH_URL, params.userId, env.BETTER_AUTH_SECRET)
+				: null;
 		const content = buildReminderEmailContent({
 			...params,
-			appBaseUrl: env.BETTER_AUTH_URL
+			appBaseUrl: env.BETTER_AUTH_URL,
+			unsubscribeUrl
 		});
 
 		const info = await getTransporter().sendMail({
 			from: `FocusFlow <${env.EMAIL_USER}>`,
+			replyTo: env.EMAIL_USER,
 			to: sanitizeHeaderText(params.toEmail),
 			subject: content.subject,
 			text: content.text,
-			html: content.html
+			html: content.html,
+			headers: buildMailHeaders(env.EMAIL_USER, unsubscribeUrl)
 		});
 
 		return { ok: true, messageId: info.messageId };
@@ -194,10 +247,15 @@ export async function sendVerificationOtpEmail(
 		const cleanCode = sanitizeHeaderText(code);
 		await getTransporter().sendMail({
 			from: `FocusFlow <${env.EMAIL_USER}>`,
+			replyTo: env.EMAIL_USER,
 			to: sanitizeHeaderText(toEmail),
 			subject: 'FocusFlow Email Verification Code',
 			text: `Your FocusFlow notification email verification code is: ${cleanCode}\n\nThis code expires in 15 minutes.`,
-			html: `<div style="font-family:sans-serif;padding:20px;background:#0b0c0f;color:#f3f4f6;"><div style="max-width:420px;margin:0 auto;background:#14161b;border:1px solid #262934;border-radius:14px;padding:20px;"><h2 style="margin:0 0 8px 0;font-size:16px;">Verify your notification email</h2><p style="color:#9ca3af;font-size:13px;">Enter this 6-digit code in FocusFlow Settings (expires in 15 minutes):</p><div style="font-size:26px;font-weight:700;letter-spacing:6px;color:#818cf8;margin:16px 0;">${escapeHtml(cleanCode)}</div></div></div>`
+			html: `<div style="font-family:sans-serif;padding:20px;background:#0b0c0f;color:#f3f4f6;"><div style="max-width:420px;margin:0 auto;background:#14161b;border:1px solid #262934;border-radius:14px;padding:20px;"><h2 style="margin:0 0 8px 0;font-size:16px;">Verify your notification email</h2><p style="color:#9ca3af;font-size:13px;">Enter this 6-digit code in FocusFlow Settings (expires in 15 minutes):</p><div style="font-size:26px;font-weight:700;letter-spacing:6px;color:#818cf8;margin:16px 0;">${escapeHtml(cleanCode)}</div></div></div>`,
+			headers: {
+				'Auto-Submitted': 'auto-generated',
+				'X-Auto-Response-Suppress': 'OOF, AutoReply'
+			}
 		});
 		return { ok: true };
 	} catch (err) {

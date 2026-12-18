@@ -43,8 +43,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const isApiRoute = pathname.startsWith('/api/');
 	const isAuthRoute = pathname === '/api/auth' || pathname.startsWith('/api/auth/');
 	const isCronRoute = pathname === '/api/cron' || pathname.startsWith('/api/cron/');
+	const isUnsubscribeRoute = pathname === '/api/notifications/unsubscribe';
 
-	if (isCronRoute) {
+	if (isCronRoute || isUnsubscribeRoute) {
 		const res = await resolve(event);
 		return withSecurityHeaders(res, { noStore: true });
 	}
@@ -90,7 +91,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		event.locals.session = sessionResult.session;
 	}
 
-	if (isApiRoute && !isAuthRoute && !isCronRoute && !event.locals.user) {
+	if (isApiRoute && !isAuthRoute && !isCronRoute && !isUnsubscribeRoute && !event.locals.user) {
 		const unauthorized = new Response(JSON.stringify({ error: 'Unauthorized' }), {
 			status: 401,
 			headers: { 'Content-Type': 'application/json' }
