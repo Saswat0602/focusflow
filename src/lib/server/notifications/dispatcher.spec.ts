@@ -361,4 +361,161 @@ describe('cron bearer auth & atomic reminder dispatcher', () => {
 		expect(scheduled).toBe(0);
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
+
+	it('schedules and dispatches 6-hour overdue follow-up reminders once per slot until completed', async () => {
+		const deadline = new Date('2026-12-18T06:00:00.000Z');
+		const sixHoursLater = new Date('2026-12-18T12:05:00.000Z');
+
+		const tasks: Array<Record<string, unknown>> = [
+			{
+				_id: 'task-overdue',
+				userId: 'u1',
+				title: 'Submit tax form',
+				description: 'Upload PDF receipt',
+				priority: 'urgent',
+				status: 'not_started',
+				deadlineAt: deadline,
+				channels: { webPush: true, email: true },
+				deletedAt: null
+			}
+		];
+		const reminders: Array<Record<string, unknown>> = [];
+		const prefs: Array<Record<string, unknown>> = [
+			{
+				_id: 'u1',
+				timezone: 'UTC',
+				notificationEmail: 'me@gmail.com',
+				notificationEmailVerified: true
+			}
+		];
+		const logs: Array<Record<string, unknown>> = [];
+
+		function matchesFilter(doc: Record<string, unknown>, filter: Record<string, unknown>): boolean {
+			if ('$or' in filter && Array.isArray(filter.$or)) {
+				const ok = filter.$or.some((branch) =>
+					matchesFilter(doc, branch as Record<string, unknown>)
+				);
+				if (!ok) return false;
+			}
+			for (const [k, v] of Object.entries(filter)) {
+				if (k === '$or') continue;
+				const parts = k.split('.');
+				let actual: unknown = doc;
+				for (const part of parts) {
+					actual =
+						actual && typeof actual === 'object'
+							? (actual as Record<string, unknown>)[part]
+							: undefined;
+				}
+				if (v && typeof v === 'object' && !(v instanceof Date)) {
+					const op = v as Record<string, unknown>;
+					if ('$lte' in op && op.$lte instanceof Date) {
+						if (!(actual instanceof Date) || actual.getTime() > op.$lte.getTime()) return false;
+					}
+					if ('$lt' in op && op.$lt instanceof Date) {
+						if (!(actual instanceof Date) || actual.getTime() >= op.$lt.getTime()) return false;
+					}
+					if ('$ne' in op && actual === op.$ne) return false;
+					if ('$in' in op && Array.isArray(op.$in)) {
+						if (!op.$in.includes(actual)) return false;
+					}
+				} else if (actual !== v) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		const fakeDb = {
+			collection(name: string) {
+				const arr =
+					name === 'task_reminders'
+						? reminders
+						: name === 'tasks'
+							? tasks
+							: name === 'user_preferences'
+								? prefs
+								: logs;
+				return {
+					find: (filter: Record<string, unknown>) => ({
+						limit: () => ({
+							toArray: () => Promise.resolve(arr.filter((r) => matchesFilter(r, filter)))
+						})
+					}),
+					findOne: (filter: Record<string, unknown>) =>
+						Promise.resolve(arr.find((r) => matchesFilter(r, filter)) ?? null),
+					updateOne: (
+						filter: Record<string, unknown>,
+						update: { $set?: Record<string, unknown>; $setOnInsert?: Record<string, unknown> },
+						opts?: { upsert?: boolean }
+					) => {
+						const target = arr.find((r) => matchesFilter(r, filter));
+						if (!target && opts?.upsert) {
+							arr.push({ ...(update.$setOnInsert ?? {}), ...(update.$set ?? {}) });
+							return Promise.resolve({ modifiedCount: 0, upsertedCount: 1 });
+						}
+						if (target && update.$set) Object.assign(target, update.$set);
+						return Promise.resolve({ modifiedCount: target ? 1 : 0, upsertedCount: 0 });
+					},
+					updateMany: () => Promise.resolve({ modifiedCount: 0 }),
+					findOneAndUpdate: (
+						filter: Record<string, unknown>,
+						update: {
+							$set?: Record<string, unknown>;
+							$setOnInsert?: Record<string, unknown>;
+							$inc?: Record<string, number>;
+						},
+						opts?: { upsert?: boolean }
+					) => {
+						let target = arr.find((r) => matchesFilter(r, filter));
+						if (!target && opts?.upsert) {
+							target = { ...(update.$setOnInsert ?? {}), ...(update.$set ?? {}) };
+							arr.push(target);
+							return Promise.resolve({ ...target });
+						}
+						if (!target) return Promise.resolve(null);
+						if (update.$set) Object.assign(target, update.$set);
+						if (update.$inc) {
+							for (const [k, n] of Object.entries(update.$inc)) {
+								target[k] = (Number(target[k] ?? 0) || 0) + n;
+							}
+						}
+						return Promise.resolve({ ...target });
+					}
+				};
+			}
+		} as unknown as Db;
+
+		const sendPush = vi.fn().mockResolvedValue({
+			attempted: 1,
+			delivered: 1,
+			failed: 0,
+			pruned: 0,
+			error: null
+		});
+		const sendEmail = vi.fn().mockResolvedValue({ ok: true, messageId: 'm1' });
+
+		const first = await dispatchDueReminders(
+			{ now: sixHoursLater },
+			{ db: fakeDb, sendPush, sendEmail }
+		);
+		expect(first.sent).toBe(1);
+		expect(sendPush).toHaveBeenCalledWith(
+			'u1',
+			expect.objectContaining({
+				title: 'Overdue (6h): Submit tax form',
+				body: expect.stringContaining('Upload PDF receipt') as string
+			})
+		);
+		expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ overdueLabel: '6h' }));
+
+		// Re-running within the same 6h slot must NOT re-send
+		const second = await dispatchDueReminders(
+			{ now: sixHoursLater },
+			{ db: fakeDb, sendPush, sendEmail }
+		);
+		expect(second.sent).toBe(0);
+		expect(sendPush).toHaveBeenCalledTimes(1);
+		expect(sendEmail).toHaveBeenCalledTimes(1);
+	});
 });

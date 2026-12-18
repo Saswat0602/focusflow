@@ -277,9 +277,7 @@
 
 	<!-- Right Column: Weekly, Monthly & Next Reminder -->
 	<div class="min-w-0 space-y-4 lg:col-span-5">
-		<section
-			class="surface-card rounded-xl p-4 {weekActive.length === 0 ? 'hidden md:block' : ''}"
-		>
+		<section class="surface-card rounded-xl p-4 {weekActive.length === 0 ? 'hidden md:block' : ''}">
 			<div class="mb-2 flex items-center justify-between">
 				<a
 					href={resolve('/(app)/week')}

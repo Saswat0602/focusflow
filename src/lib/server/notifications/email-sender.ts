@@ -59,6 +59,7 @@ export interface ReminderEmailParams {
 	deadlineAt: Date | null;
 	timezone: string;
 	appBaseUrl: string;
+	overdueLabel?: string | null;
 }
 
 export function buildReminderEmailContent(params: ReminderEmailParams): {
@@ -68,65 +69,89 @@ export function buildReminderEmailContent(params: ReminderEmailParams): {
 } {
 	const cleanTitle = sanitizeHeaderText(params.taskTitle);
 	const isTestAlert = params.taskId === 'test-alert';
+	const cleanOverdue = params.overdueLabel ? sanitizeHeaderText(params.overdueLabel) : '';
 	const subject = isTestAlert
-		? `FocusFlow Test Alert: ${cleanTitle}`
-		: `FocusFlow Reminder: ${cleanTitle}`;
+		? `FocusFlow Test Alert`
+		: cleanOverdue
+			? `Overdue (${cleanOverdue}): ${cleanTitle}`
+			: `Reminder: ${cleanTitle}`;
 	const deadlineText = params.deadlineAt
 		? formatZonedDateTime(params.deadlineAt.toISOString(), params.timezone)
 		: isTestAlert
-			? 'Immediate verification alert'
+			? 'Verification alert'
 			: 'No deadline set';
 	const baseUrl = params.appBaseUrl.replace(/\/$/, '');
 	const taskUrl = isTestAlert
 		? `${baseUrl}/notifications`
 		: `${baseUrl}/today?task=${encodeURIComponent(params.taskId)}`;
 
-	const statusLabel =
-		params.status === 'not_started'
-			? 'Not Started'
-			: params.status === 'in_progress'
-				? 'In Progress'
-				: params.status === 'paused'
-					? 'Paused'
-					: 'Completed';
+	const eyebrowText = isTestAlert
+		? 'FocusFlow · Test Notification'
+		: cleanOverdue
+			? `FocusFlow · Overdue by ${cleanOverdue}`
+			: 'FocusFlow · Task Reminder';
+
+	const scheduleLine = isTestAlert
+		? 'Delivery check succeeded'
+		: cleanOverdue
+			? `Due ${deadlineText} (${params.timezone}) · Overdue by ${cleanOverdue}`
+			: `Due ${deadlineText} (${params.timezone})`;
 
 	const text = [
-		`FocusFlow Reminder`,
+		eyebrowText,
 		``,
-		`Task: ${cleanTitle}`,
-		`Priority: ${params.priority.toUpperCase()}`,
-		`Status: ${statusLabel}`,
-		`Deadline (${params.timezone}): ${deadlineText}`,
-		params.taskDescription ? `\nNotes:\n${params.taskDescription}` : '',
-		`\nOpen task: ${taskUrl}`
+		cleanTitle,
+		params.taskDescription ? `\n${params.taskDescription}` : '',
+		`\n${scheduleLine}`,
+		`\nOpen in FocusFlow: ${taskUrl}`
 	]
 		.filter(Boolean)
 		.join('\n');
 
+	const badgeBg = cleanOverdue ? '#FEF2F2' : '#EEF2FF';
+	const badgeColor = cleanOverdue ? '#B91C1C' : '#4338CA';
+	const badgeBorder = cleanOverdue ? '#FECACA' : '#C7D2FE';
+
 	const html = `<!doctype html>
 <html lang="en">
-<body style="margin:0;padding:24px;background-color:#0b0c0f;color:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <div style="max-width:520px;margin:0 auto;background:#14161b;border:1px solid #262934;border-radius:16px;padding:24px;">
-    <div style="font-size:12px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#818cf8;margin-bottom:8px;">
-      FocusFlow Reminder
-    </div>
-    <h1 style="margin:0 0 12px 0;font-size:19px;line-height:1.35;color:#f9fafb;">
-      ${escapeHtml(params.taskTitle)}
-    </h1>
-    ${
-			params.taskDescription
-				? `<p style="margin:0 0 16px 0;font-size:14px;line-height:1.5;color:#9ca3af;">${escapeHtml(params.taskDescription)}</p>`
-				: ''
-		}
-    <div style="background:#1c1f26;border-radius:10px;padding:12px 14px;margin-bottom:20px;font-size:13px;color:#d1d5db;">
-      <div style="margin-bottom:6px;"><strong>Priority:</strong> ${escapeHtml(params.priority.toUpperCase())}</div>
-      <div style="margin-bottom:6px;"><strong>Status:</strong> ${escapeHtml(statusLabel)}</div>
-      <div><strong>Deadline (${escapeHtml(params.timezone)}):</strong> ${escapeHtml(deadlineText)}</div>
-    </div>
-    <a href="${escapeHtml(taskUrl)}" style="display:inline-block;background:#4f46e5;color:#ffffff;text-decoration:none;font-size:13.5px;font-weight:600;padding:10px 18px;border-radius:10px;">
-      Open in FocusFlow
-    </a>
-  </div>
+<body style="margin:0;padding:32px 16px;background-color:#F4F5F7;color:#111827;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:540px;background-color:#FFFFFF;border:1px solid #E5E7EB;border-radius:14px;overflow:hidden;">
+          <tr>
+            <td style="height:4px;background-color:#4F46E5;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td style="padding:28px 28px 24px 28px;">
+              <div style="display:inline-block;padding:4px 10px;border-radius:9999px;background-color:${badgeBg};border:1px solid ${badgeBorder};color:${badgeColor};font-size:11.5px;font-weight:600;letter-spacing:0.03em;margin-bottom:14px;">
+                ${escapeHtml(eyebrowText)}
+              </div>
+              <h1 style="margin:0 0 10px 0;font-size:20px;line-height:1.35;font-weight:600;color:#111827;">
+                ${escapeHtml(params.taskTitle)}
+              </h1>
+              ${
+								params.taskDescription
+									? `<p style="margin:0 0 18px 0;font-size:14.5px;line-height:1.6;color:#4B5563;">${escapeHtml(params.taskDescription)}</p>`
+									: ''
+							}
+              <div style="padding:12px 14px;background-color:#F9FAFB;border:1px solid #E5E7EB;border-radius:10px;margin-bottom:22px;font-size:13px;line-height:1.5;color:#374151;">
+                <strong style="color:#111827;">Schedule:</strong> ${escapeHtml(scheduleLine)}
+              </div>
+              <a href="${escapeHtml(taskUrl)}" style="display:inline-block;background-color:#4F46E5;color:#FFFFFF;text-decoration:none;font-size:13.5px;font-weight:600;padding:11px 20px;border-radius:9px;">
+                ${isTestAlert ? 'View Notification Settings' : 'Open Task'}
+              </a>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:14px 28px;background-color:#F9FAFB;border-top:1px solid #F3F4F6;font-size:12px;color:#6B7280;">
+              Sent automatically by FocusFlow so you never miss a scheduled task or overdue follow-up.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`;
 

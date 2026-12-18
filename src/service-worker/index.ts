@@ -108,6 +108,8 @@ self.addEventListener('push', (event) => {
 	const tag = payload.tag || payload.taskId || `focusflow-reminder-${Date.now()}`;
 	const targetUrl =
 		payload.url || (payload.taskId ? `/today?task=${encodeURIComponent(payload.taskId)}` : '/');
+	const iconUrl = new URL('/icons/icon-192.png', self.location.origin).href;
+	const badgeUrl = new URL('/icons/badge-96.png', self.location.origin).href;
 	const data = {
 		url: targetUrl,
 		taskId: payload.taskId ?? null
@@ -118,8 +120,8 @@ self.addEventListener('push', (event) => {
 			try {
 				await self.registration.showNotification(title, {
 					body,
-					icon: '/icons/icon-192.png',
-					badge: '/icons/icon-192.png',
+					icon: iconUrl,
+					badge: badgeUrl,
 					tag,
 					renotify: true,
 					data,
@@ -134,7 +136,7 @@ self.addEventListener('push', (event) => {
 				// Fallback for mobile WebViews / iOS Safari if action buttons or badge options are rejected
 				await self.registration.showNotification(title, {
 					body,
-					icon: '/icons/icon-192.png',
+					icon: iconUrl,
 					tag,
 					data
 				});

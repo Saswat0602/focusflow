@@ -1,4 +1,5 @@
 import { ObjectId, type Db } from 'mongodb';
+import { formatZonedDateTime, formatZonedTimeOnly } from '#lib/domain/local-datetime.ts';
 import { getDb } from '#lib/server/db/client.ts';
 import { ensureIndexes } from '#lib/server/db/indexes.ts';
 import type { TaskDocument, TaskReminderDocument } from '#lib/server/tasks/task-repository.ts';
@@ -96,6 +97,143 @@ export interface DispatchSummary {
 
 const STALE_LOCK_MS = 5 * 60 * 1000;
 const MAX_ATTEMPTS = 3;
+export const OVERDUE_FOLLOWUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const MAX_OVERDUE_FOLLOWUP_SLOTS = 12;
+
+export function formatOverdueDuration(elapsedMs: number): string {
+	const totalMinutes = Math.max(1, Math.floor(elapsedMs / 60_000));
+	if (totalMinutes < 60) return `${totalMinutes}m`;
+	const totalHours = Math.floor(totalMinutes / 60);
+	if (totalHours < 24) return `${totalHours}h`;
+	const days = Math.floor(totalHours / 24);
+	const remHours = totalHours % 24;
+	return remHours > 0 ? `${days}d ${remHours}h` : `${days}d`;
+}
+
+function buildReminderPushCopy(
+	task: Pick<TaskDocument, '_id' | 'title' | 'description' | 'deadlineAt'>,
+	timezone: string,
+	now: Date
+): { payload: WebPushPayload; overdueLabel: string | null } {
+	const deadlineMs = task.deadlineAt ? task.deadlineAt.getTime() : null;
+	const overdueMs = deadlineMs !== null ? now.getTime() - deadlineMs : 0;
+	const isOverdue = deadlineMs !== null && overdueMs >= 5 * 60_000;
+	const overdueLabel = isOverdue ? formatOverdueDuration(overdueMs) : null;
+
+	const cleanDesc = task.description.trim();
+	const title = overdueLabel
+		? `Overdue (${overdueLabel}): ${task.title}`
+		: `Reminder: ${task.title}`;
+
+	let body: string;
+	if (overdueLabel && task.deadlineAt) {
+		const dueLabel = formatZonedDateTime(task.deadlineAt.toISOString(), timezone);
+		body = cleanDesc
+			? `${cleanDesc} · Due ${dueLabel}`
+			: `Was due ${dueLabel}. Tap to mark done or snooze 10m.`;
+	} else {
+		const dueLabel = task.deadlineAt
+			? `Due ${formatZonedTimeOnly(task.deadlineAt.toISOString(), timezone)}`
+			: 'Scheduled reminder';
+		body = cleanDesc
+			? `${cleanDesc} · ${dueLabel}`
+			: `${dueLabel}. Tap to mark done or snooze 10m.`;
+	}
+
+	return {
+		overdueLabel,
+		payload: {
+			title,
+			body,
+			taskId: task._id,
+			url: `/today?task=${encodeURIComponent(task._id)}`,
+			tag: overdueLabel ? `task-overdue-${task._id}` : `task-${task._id}`
+		}
+	};
+}
+
+/**
+ * Enqueues deterministic 6-hour follow-up reminders for active uncompleted tasks whose deadlines
+ * have passed, ensuring overdue tasks continue notifying via both Web Push and Email until done.
+ */
+export async function enqueueOverdueFollowUpReminders(
+	db: Db,
+	now: Date,
+	userIdFilter?: string
+): Promise<number> {
+	const tasksCol = db.collection<TaskDocument>('tasks');
+	if (typeof tasksCol.find !== 'function') return 0;
+
+	const remindersCol = db.collection<TaskReminderDocument>('task_reminders');
+	const overdueCutoff = new Date(now.getTime() - OVERDUE_FOLLOWUP_INTERVAL_MS);
+
+	const taskFilter: Record<string, unknown> = {
+		deletedAt: null,
+		status: { $ne: 'completed' },
+		deadlineAt: { $lte: overdueCutoff },
+		$or: [{ 'channels.webPush': true }, { 'channels.email': true }]
+	};
+	if (userIdFilter) {
+		taskFilter.userId = userIdFilter;
+	}
+
+	const overdueTasks = await tasksCol.find(taskFilter).limit(50).toArray();
+	let enqueued = 0;
+
+	for (const task of overdueTasks) {
+		if (!task.deadlineAt) continue;
+		const elapsedMs = now.getTime() - task.deadlineAt.getTime();
+		const slot = Math.floor(elapsedMs / OVERDUE_FOLLOWUP_INTERVAL_MS);
+		if (slot < 1 || slot > MAX_OVERDUE_FOLLOWUP_SLOTS) continue;
+
+		const existingActive = await remindersCol.findOne({
+			userId: task.userId,
+			taskId: task._id,
+			deletedAt: null,
+			status: { $in: ['pending', 'processing'] }
+		});
+		if (existingActive) continue;
+
+		const reminderId = `overdue-${task._id}-${slot}`;
+		const scheduledTrigger = new Date(
+			task.deadlineAt.getTime() + slot * OVERDUE_FOLLOWUP_INTERVAL_MS
+		);
+		const channels = {
+			webPush: task.channels?.webPush ?? true,
+			email: task.channels?.email ?? true
+		};
+
+		const res = await remindersCol.updateOne(
+			{ _id: reminderId },
+			{
+				$setOnInsert: {
+					_id: reminderId,
+					userId: task.userId,
+					taskId: task._id,
+					triggerAt: scheduledTrigger,
+					offsetMinutes: -(slot * 360),
+					channels,
+					status: 'pending',
+					webPushState: channels.webPush ? 'pending' : 'skipped',
+					emailState: channels.email ? 'pending' : 'skipped',
+					processingAt: null,
+					attemptCount: 0,
+					sentAt: null,
+					lastError: null,
+					deletedAt: null,
+					createdAt: now,
+					updatedAt: now
+				}
+			},
+			{ upsert: true }
+		);
+		if ('upsertedCount' in res && res.upsertedCount > 0) {
+			enqueued += 1;
+		}
+	}
+
+	return enqueued;
+}
 
 export async function recoverStaleReminderLocks(db: Db, now: Date): Promise<void> {
 	const col = db.collection<TaskReminderDocument>('task_reminders');
@@ -166,6 +304,7 @@ export async function dispatchDueReminders(
 	const batchLimit = Math.min(100, Math.max(1, options.batchLimit ?? 40));
 
 	await recoverStaleReminderLocks(db, now);
+	await enqueueOverdueFollowUpReminders(db, now, options.userIdFilter);
 
 	const remindersCol = db.collection<TaskReminderDocument>('task_reminders');
 	const tasksCol = db.collection<TaskDocument>('tasks');
@@ -236,17 +375,11 @@ export async function dispatchDueReminders(
 			claimed.channels.email &&
 			(claimed.emailState === 'pending' || claimed.emailState === 'failed');
 
+		const { payload: pushPayload, overdueLabel } = buildReminderPushCopy(task, timezone, now);
+
 		// Dispatch Web Push and Email concurrently so a slow/failing push never blocks email delivery
 		const [pushOutcome, emailOutcome] = await Promise.all([
-			shouldSendPush
-				? sendPushFn(claimed.userId, {
-						title: task.title,
-						body: task.description || 'Scheduled FocusFlow reminder',
-						taskId: task._id,
-						url: `/today?task=${encodeURIComponent(task._id)}`,
-						tag: `task-${task._id}`
-					})
-				: Promise.resolve(null),
+			shouldSendPush ? sendPushFn(claimed.userId, pushPayload) : Promise.resolve(null),
 			shouldSendEmail && recipientEmail
 				? sendEmailFn({
 						toEmail: recipientEmail,
@@ -256,7 +389,8 @@ export async function dispatchDueReminders(
 						priority: task.priority,
 						status: task.status,
 						deadlineAt: task.deadlineAt,
-						timezone
+						timezone,
+						overdueLabel
 					})
 				: Promise.resolve(null)
 		]);
@@ -390,8 +524,8 @@ export async function dispatchTestAlert(
 	const errors: string[] = [];
 	const [pushRes, emailRes] = await Promise.all([
 		sendPushFn(userId, {
-			title: 'FocusFlow Test Alert',
-			body: 'Your Web Push notifications and sound chime are active.',
+			title: 'Reminder: FocusFlow Test Alert',
+			body: 'Push notifications and email alerts are active on this device.',
 			url: '/notifications',
 			tag: 'focusflow-test-alert'
 		}),

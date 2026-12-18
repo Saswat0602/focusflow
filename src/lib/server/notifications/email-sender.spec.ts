@@ -25,6 +25,28 @@ describe('email-sender sanitization and templates', () => {
 		expect(content.html).not.toContain('<script>');
 		expect(content.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
 		expect(content.html).toContain('&lt;img src=x onerror=alert(2)&gt;');
+		expect(content.html).not.toContain('Priority:');
+		expect(content.html).not.toContain('URGENT');
 		expect(escapeHtml(`'test'`)).toBe('&#39;test&#39;');
+	});
+
+	it('formats overdue reminder subjects and badges cleanly', () => {
+		const content = buildReminderEmailContent({
+			toEmail: 'user@example.com',
+			taskId: 'task-123',
+			taskTitle: 'Submit invoice',
+			taskDescription: 'Send PDF to finance',
+			priority: 'high',
+			status: 'not_started',
+			deadlineAt: new Date('2026-12-17T10:00:00.000Z'),
+			timezone: 'Asia/Kolkata',
+			appBaseUrl: 'https://focusflow.vercel.app',
+			overdueLabel: '6h'
+		});
+
+		expect(content.subject).toBe('Overdue (6h): Submit invoice');
+		expect(content.html).toContain('Overdue by 6h');
+		expect(content.html).toContain('Send PDF to finance');
+		expect(content.text).toContain('Overdue by 6h');
 	});
 });
