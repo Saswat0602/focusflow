@@ -271,18 +271,26 @@ export class TasksStore {
 	async createTask(input: CreateTaskInput): Promise<TaskDto | null> {
 		const clientId = input.id ?? crypto.randomUUID();
 		const idempotencyKey = input.idempotencyKey ?? crypto.randomUUID();
+		const clientTs = input.clientTimestamp ?? nowIso();
 		const payload: CreateTaskInput = {
 			...input,
 			id: clientId,
 			idempotencyKey,
-			clientTimestamp: nowIso()
+			clientTimestamp: clientTs
 		};
 
 		if (!this.isOnline && this.queue) {
 			return await this.queueCreateOffline(payload);
 		}
 
+		const optimistic = buildOptimisticTaskFromCreate(
+			this.userId || 'local-user',
+			payload,
+			clientTs
+		);
+		this.upsertLocalTask(optimistic);
 		this.syncStatus = 'syncing';
+
 		try {
 			const res = await fetch('/api/tasks', {
 				method: 'POST',
@@ -295,6 +303,7 @@ export class TasksStore {
 			}
 
 			if (!res.ok) {
+				this.items = this.items.filter((t) => t.id !== optimistic.id);
 				const err = (await res.json().catch(() => ({}))) as { error?: string };
 				this.syncStatus = 'error';
 				this.pushToast({ kind: 'error', message: err.error || 'Could not create task' });
@@ -310,6 +319,7 @@ export class TasksStore {
 			if (this.queue) {
 				return await this.queueCreateOffline(payload);
 			}
+			this.items = this.items.filter((t) => t.id !== optimistic.id);
 			this.syncStatus = 'error';
 			this.pushToast({ kind: 'error', message: 'Network error while saving task.' });
 			return null;
@@ -340,17 +350,27 @@ export class TasksStore {
 			);
 		}
 
+		const fullPatch: UpdateTaskInput = {
+			...patch,
+			expectedVersion,
+			mutationId,
+			clientTimestamp: clientTs
+		};
+		const optimistic = applyOptimisticUpdateToTask(current, fullPatch, clientTs);
+
 		this.pendingTaskIds.add(taskId);
+		this.upsertLocalTask(optimistic);
 		this.syncStatus = 'syncing';
 
 		try {
 			const res = await fetch(`/api/tasks/${taskId}`, {
 				method: 'PATCH',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ ...patch, expectedVersion, mutationId, clientTimestamp: clientTs })
+				body: JSON.stringify(fullPatch)
 			});
 
 			if (res.status === 409) {
+				this.upsertLocalTask(current);
 				const body = (await res.json()) as { latest: TaskDto };
 				this.addConflict({
 					taskId,
@@ -376,6 +396,7 @@ export class TasksStore {
 			}
 
 			if (!res.ok) {
+				this.upsertLocalTask(current);
 				const err = (await res.json().catch(() => ({}))) as { error?: string };
 				this.syncStatus = 'error';
 				if (!options.silent) {
@@ -414,6 +435,7 @@ export class TasksStore {
 					clientTs
 				);
 			}
+			this.upsertLocalTask(current);
 			this.syncStatus = 'error';
 			if (!options.silent) {
 				this.pushToast({ kind: 'error', message: 'Network error while updating task' });

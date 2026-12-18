@@ -3,6 +3,7 @@ import type { RequestHandler } from './$types';
 import { normalizeTimeZone } from '#lib/domain/task.ts';
 import {
 	enforceUserRateLimit,
+	invalidateUserTimeZoneCache,
 	parseJsonBody,
 	validatePayload
 } from '#lib/server/http/api-response.ts';
@@ -59,6 +60,7 @@ export const PATCH: RequestHandler = async ({ locals, cookies, request, getClien
 		parsed.data,
 		cookieTz
 	);
+	invalidateUserTimeZoneCache(locals.user.id);
 
 	let otpWarning: string | null = null;
 	if (pendingOtpToSend) {

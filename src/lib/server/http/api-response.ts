@@ -64,15 +64,32 @@ export function enforceUserRateLimit(
 	return null;
 }
 
+const userTimezoneCache = new Map<string, { timezone: string; expiresAt: number }>();
+const TIMEZONE_CACHE_TTL_MS = 60_000;
+
+export function invalidateUserTimeZoneCache(userId: string): void {
+	userTimezoneCache.delete(userId);
+}
+
 export async function resolveUserTimeZone(userId: string, cookies: Cookies): Promise<string> {
 	const cookieTz = cookies.get('ff_tz');
+	const cached = userTimezoneCache.get(userId);
+	if (cached && cached.expiresAt > Date.now()) {
+		return cached.timezone;
+	}
+
 	try {
 		const db = await getDb();
 		const prefs = await db
 			.collection<{ _id: string; timezone?: string }>('user_preferences')
 			.findOne({ _id: userId }, { projection: { timezone: 1 } });
 		if (prefs?.timezone) {
-			return normalizeTimeZone(prefs.timezone, normalizeTimeZone(cookieTz, 'UTC'));
+			const resolved = normalizeTimeZone(prefs.timezone, normalizeTimeZone(cookieTz, 'UTC'));
+			userTimezoneCache.set(userId, {
+				timezone: resolved,
+				expiresAt: Date.now() + TIMEZONE_CACHE_TTL_MS
+			});
+			return resolved;
 		}
 	} catch {
 		// Fall back cleanly to cookie timezone when preferences document does not exist yet
