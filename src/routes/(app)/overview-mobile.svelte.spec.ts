@@ -3,6 +3,7 @@ import { page } from 'vitest/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { ClockStore } from '#lib/stores/clock.svelte.ts';
+import type { TaskDto } from '#lib/domain/task.ts';
 import { NotificationsStore } from '#lib/stores/notifications.svelte.ts';
 import { PreferencesStore } from '#lib/stores/preferences.svelte.ts';
 import { TasksStore } from '#lib/stores/tasks.svelte.ts';
@@ -95,5 +96,79 @@ describe('Overview +page.svelte mobile responsiveness', () => {
 			window.scrollTo(0, 0);
 			wrapper.remove();
 		}
+	});
+
+	it('renders a Today task only once on Overview instead of repeating it in Week and Month cards', async () => {
+		await page.viewport(1280, 800);
+		const nowIsoStr = new Date().toISOString();
+		const todayTask: TaskDto = {
+			id: 'today-only-1',
+			userId: 'u1',
+			title: 'Unique Today Focus Task',
+			description: '',
+			status: 'not_started',
+			priority: 'medium',
+			horizon: 'today',
+			scheduledAt: null,
+			deadlineAt: nowIsoStr,
+			estimatedMinutes: null,
+			startedAt: null,
+			activeRunStartedAt: null,
+			loggedSeconds: 0,
+			completedAt: null,
+			repeat: 'none',
+			repeatSeriesId: null,
+			repeatSourceId: null,
+			spawnedNextTaskId: null,
+			recurrenceAnchor: null,
+			channels: { webPush: true, email: true },
+			reminders: [],
+			version: 1,
+			deletedAt: null,
+			createdAt: nowIsoStr,
+			updatedAt: nowIsoStr
+		};
+
+		const clock = new ClockStore();
+		const preferences = new PreferencesStore({
+			theme: 'dark',
+			timezone: 'UTC',
+			timezoneMode: 'manual',
+			soundEnabled: true,
+			notificationEmail: 'user@example.com',
+			notificationEmailVerified: true,
+			defaultChannels: { webPush: true, email: true },
+			defaultReminderOffsetMinutes: 15
+		});
+		const tasks = new TasksStore({
+			initialTasks: [todayTask],
+			userId: 'u1',
+			clock,
+			prefs: preferences
+		});
+		const notifications = new NotificationsStore({ prefs: preferences, tasks });
+
+		await render(OverviewPage, {
+			context: new Map([
+				[
+					FOCUSFLOW_CTX_KEY,
+					{
+						clock,
+						preferences,
+						tasks,
+						notifications,
+						userName: 'Test User'
+					}
+				]
+			])
+		});
+
+		await expect.element(page.getByText('Unique Today Focus Task')).toBeVisible();
+		const occurrences = Array.from(document.querySelectorAll('button')).filter((btn) =>
+			btn.textContent?.includes('Unique Today Focus Task')
+		);
+		expect(occurrences).toHaveLength(1);
+		expect(document.body.textContent).toContain("All this week's tasks are in Today's Focus.");
+		expect(document.body.textContent).toContain('No additional tasks later this month.');
 	});
 });

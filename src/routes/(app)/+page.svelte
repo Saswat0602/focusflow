@@ -35,14 +35,24 @@
 	const todayActive = $derived(todayFiltered.filter((t) => t.status !== 'completed'));
 	const todayDone = $derived(todayFiltered.filter((t) => t.status === 'completed'));
 
-	const weekActive = $derived(
-		tasks.buckets.week
-			.filter((t) => t.status !== 'completed' && matchesSearch(t, tasks.searchQuery))
-			.slice(0, 5)
+	const todayActiveIds = $derived(new Set(todayActive.map((t) => t.id)));
+	const weekUniqueActive = $derived(
+		tasks.buckets.week.filter(
+			(t) =>
+				t.status !== 'completed' && !todayActiveIds.has(t.id) && matchesSearch(t, tasks.searchQuery)
+		)
 	);
+	const weekActive = $derived(weekUniqueActive.slice(0, 5));
+	const weekUniqueIds = $derived(new Set(weekUniqueActive.map((t) => t.id)));
 	const monthActive = $derived(
 		tasks.buckets.month
-			.filter((t) => t.status !== 'completed' && matchesSearch(t, tasks.searchQuery))
+			.filter(
+				(t) =>
+					t.status !== 'completed' &&
+					!todayActiveIds.has(t.id) &&
+					!weekUniqueIds.has(t.id) &&
+					matchesSearch(t, tasks.searchQuery)
+			)
 			.slice(0, 5)
 	);
 
@@ -136,7 +146,8 @@
 				class="truncate text-[11.5px] font-medium sm:text-[12.5px]"
 				style="color: var(--text-secondary);"
 			>
-				<span class="hidden sm:inline">This </span>Week
+				<span class="sm:hidden">Week</span>
+				<span class="hidden sm:inline">This Week</span>
 			</span>
 			<span class="shrink-0 text-[11.5px] font-semibold tabular-nums sm:text-[13px]">
 				{tasks.buckets.metrics.week.completed}/{tasks.buckets.metrics.week.total}
@@ -165,7 +176,8 @@
 				class="truncate text-[11.5px] font-medium sm:text-[12.5px]"
 				style="color: var(--text-secondary);"
 			>
-				<span class="hidden sm:inline">This </span>Month
+				<span class="sm:hidden">Month</span>
+				<span class="hidden sm:inline">This Month</span>
 			</span>
 			<span class="shrink-0 text-[11.5px] font-semibold tabular-nums sm:text-[13px]">
 				{tasks.buckets.metrics.month.completed}/{tasks.buckets.metrics.month.total}
@@ -265,7 +277,9 @@
 
 	<!-- Right Column: Weekly, Monthly & Next Reminder -->
 	<div class="min-w-0 space-y-4 lg:col-span-5">
-		<section class="surface-card rounded-xl p-4">
+		<section
+			class="surface-card rounded-xl p-4 {weekActive.length === 0 ? 'hidden md:block' : ''}"
+		>
 			<div class="mb-2 flex items-center justify-between">
 				<a
 					href={resolve('/(app)/week')}
@@ -298,12 +312,16 @@
 				{/each}
 			{:else}
 				<div class="py-4 text-[12.5px]" style="color: var(--text-muted);">
-					No active weekly goals.
+					{tasks.buckets.metrics.week.active > 0
+						? "All this week's tasks are in Today's Focus."
+						: 'No active weekly goals.'}
 				</div>
 			{/if}
 		</section>
 
-		<section class="surface-card rounded-xl p-4">
+		<section
+			class="surface-card rounded-xl p-4 {monthActive.length === 0 ? 'hidden md:block' : ''}"
+		>
 			<div class="mb-2 flex items-center justify-between">
 				<a
 					href={resolve('/(app)/month')}
@@ -336,7 +354,9 @@
 				{/each}
 			{:else}
 				<div class="py-4 text-[12.5px]" style="color: var(--text-muted);">
-					No active monthly milestones.
+					{tasks.buckets.metrics.month.active > 0
+						? 'No additional tasks later this month.'
+						: 'No active monthly milestones.'}
 				</div>
 			{/if}
 		</section>
