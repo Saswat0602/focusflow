@@ -8,6 +8,7 @@ import {
 	validatePayload,
 	validateUuid
 } from '#lib/server/http/api-response.ts';
+import { scheduleReminderWakeups } from '#lib/server/notifications/scheduler.ts';
 import { getTaskById, softDeleteTask, updateTask } from '#lib/server/tasks/task-repository.ts';
 
 export const GET: RequestHandler = async ({ locals, params, request, getClientAddress }) => {
@@ -77,6 +78,12 @@ export const PATCH: RequestHandler = async ({
 	if (result.kind === 'conflict') {
 		return json({ error: 'Version conflict', latest: result.latest }, { status: 409 });
 	}
+
+	const toSchedule = [
+		...result.task.reminders,
+		...(result.spawnedNextTask ? result.spawnedNextTask.reminders : [])
+	];
+	await scheduleReminderWakeups(toSchedule);
 
 	return json({ task: result.task, spawnedNextTask: result.spawnedNextTask });
 };

@@ -12,6 +12,7 @@ import {
 	logDocToDto,
 	type NotificationLogDocument
 } from '#lib/server/notifications/dispatcher.ts';
+import { getBackgroundSchedulerStatus } from '#lib/server/notifications/scheduler.ts';
 
 const NotificationActionSchema = z.object({
 	action: z.enum(['mark-read', 'clear', 'tick'])
@@ -34,14 +35,16 @@ export const GET: RequestHandler = async ({ locals, request, getClientAddress })
 	const db = await getDb();
 	const col = db.collection<NotificationLogDocument>('notification_logs');
 
-	const [docs, unreadCount] = await Promise.all([
+	const [docs, unreadCount, scheduler] = await Promise.all([
 		col.find({ userId: locals.user.id }).sort({ createdAt: -1 }).limit(30).toArray(),
-		col.countDocuments({ userId: locals.user.id, readAt: null })
+		col.countDocuments({ userId: locals.user.id, readAt: null }),
+		getBackgroundSchedulerStatus(db)
 	]);
 
 	return json({
 		logs: docs.map(logDocToDto),
-		unreadCount
+		unreadCount,
+		scheduler
 	});
 };
 

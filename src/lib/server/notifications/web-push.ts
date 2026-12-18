@@ -81,7 +81,7 @@ export async function sendWebPushToUser(
 					keys: sub.keys
 				},
 				body,
-				{ TTL: 3600, urgency: 'high' }
+				{ TTL: 3600, urgency: 'high', timeout: 8000 }
 			);
 		});
 

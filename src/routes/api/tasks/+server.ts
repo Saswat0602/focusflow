@@ -8,6 +8,7 @@ import {
 	resolveUserTimeZone,
 	validatePayload
 } from '#lib/server/http/api-response.ts';
+import { scheduleReminderWakeups } from '#lib/server/notifications/scheduler.ts';
 import { createTask, listTasks } from '#lib/server/tasks/task-repository.ts';
 
 const ListQuerySchema = z.object({
@@ -67,6 +68,7 @@ export const POST: RequestHandler = async ({ locals, request, cookies, getClient
 
 	const timezone = await resolveUserTimeZone(locals.user.id, cookies);
 	const task = await createTask(locals.user.id, parsed.data, timezone);
+	await scheduleReminderWakeups(task.reminders);
 
 	return json({ task }, { status: 201 });
 };

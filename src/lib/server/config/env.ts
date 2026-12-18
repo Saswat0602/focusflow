@@ -27,6 +27,8 @@ const ServerEnvSchema = z.object({
 	VAPID_PUBLIC_KEY: z.string().trim().optional().default(''),
 	VAPID_PRIVATE_KEY: z.string().trim().optional().default(''),
 	VAPID_SUBJECT: z.string().trim().optional().default(''),
+	QSTASH_TOKEN: z.string().trim().optional().default(''),
+	QSTASH_URL: z.string().trim().optional().default('https://qstash.upstash.io'),
 	VERCEL_ORIGIN: z.string().optional().default('')
 });
 
@@ -67,7 +69,9 @@ export function parseServerEnv(raw: Record<string, string | undefined>): ServerE
 		CRON_SECRET: raw.CRON_SECRET,
 		VAPID_PUBLIC_KEY: raw.VAPID_PUBLIC_KEY ?? '',
 		VAPID_PRIVATE_KEY: raw.VAPID_PRIVATE_KEY ?? '',
-		VAPID_SUBJECT: raw.VAPID_SUBJECT ?? ''
+		VAPID_SUBJECT: raw.VAPID_SUBJECT ?? '',
+		QSTASH_TOKEN: raw.QSTASH_TOKEN ?? '',
+		QSTASH_URL: raw.QSTASH_URL || 'https://qstash.upstash.io'
 	});
 
 	if (!result.success) {

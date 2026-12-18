@@ -4,7 +4,16 @@
 	import { formatZonedDateTime } from '#lib/domain/local-datetime.ts';
 	import { getFocusFlowContext } from '#lib/stores/context.ts';
 	import { resolve } from '$app/paths';
-	import { Bell, CheckCheck, ExternalLink, Mail, RefreshCw, Trash2, Volume2 } from '@lucide/svelte';
+	import {
+		Bell,
+		CheckCheck,
+		Clock,
+		ExternalLink,
+		Mail,
+		RefreshCw,
+		Trash2,
+		Volume2
+	} from '@lucide/svelte';
 
 	const { notifications, preferences } = getFocusFlowContext();
 
@@ -181,6 +190,29 @@
 				</a>
 			</div>
 		</div>
+
+		{#if notifications.scheduler}
+			<div class="flex flex-col justify-between gap-1 py-3 sm:flex-row sm:items-center">
+				<div class="flex items-center gap-2.5">
+					<Clock class="h-4 w-4 shrink-0" style="color: var(--text-muted);" />
+					<div class="min-w-0 text-[12.5px]" style="color: var(--text-secondary);">
+						<span class="font-medium" style="color: var(--text-primary);">
+							Closed-Tab Scheduler
+						</span>
+						<span class="mx-1.5" style="color: var(--text-muted);">·</span>
+						{#if notifications.scheduler.active}
+							<span class="text-emerald-500 dark:text-emerald-400">
+								Active (fires Email &amp; Push when app is closed)
+							</span>
+						{:else}
+							<span class="text-amber-500 dark:text-amber-400">
+								Vercel Hobby runs 1x/day — add QSTASH_TOKEN or ping /api/cron/reminders every 1m
+							</span>
+						{/if}
+					</div>
+				</div>
+			</div>
+		{/if}
 	</div>
 
 	<!-- Clean Underline Filter Tabs -->

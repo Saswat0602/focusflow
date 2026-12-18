@@ -9,6 +9,7 @@ import {
 	type PushPermissionStatus
 } from '#lib/client/push-manager.ts';
 import type { NotificationLogDto } from '#lib/server/notifications/dispatcher.ts';
+import type { BackgroundSchedulerStatus } from '#lib/server/notifications/scheduler.ts';
 import type { PreferencesStore } from './preferences.svelte.ts';
 import type { TasksStore } from './tasks.svelte.ts';
 
@@ -25,6 +26,7 @@ export class NotificationsStore {
 	syncingPush = $state(false);
 	iosNeedsInstall = $state(false);
 	devices = $state<PushDeviceSummary[]>([]);
+	scheduler = $state<BackgroundSchedulerStatus | null>(null);
 	popoverOpen = $state(false);
 	testCountdown = $state(0);
 	testStarting = $state(false);
@@ -153,9 +155,16 @@ export class NotificationsStore {
 				}
 				if (!res.ok) return;
 				this.lastLogsRefreshAt = Date.now();
-				const data = (await res.json()) as { logs: NotificationLogDto[]; unreadCount: number };
+				const data = (await res.json()) as {
+					logs: NotificationLogDto[];
+					unreadCount: number;
+					scheduler?: BackgroundSchedulerStatus;
+				};
 				this.logs = data.logs;
 				this.unreadCount = data.unreadCount;
+				if (data.scheduler) {
+					this.scheduler = data.scheduler;
+				}
 			} catch {
 				// Ignore transient network errors
 			} finally {

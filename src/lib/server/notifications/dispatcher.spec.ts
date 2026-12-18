@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Db } from 'mongodb';
+import { ObjectId, type Db } from 'mongodb';
 import { verifyCronBearerToken } from './cron-auth.ts';
 import { dispatchDueReminders, dispatchTestAlert } from './dispatcher.ts';
+import { scheduleReminderWakeups } from './scheduler.ts';
 
 describe('cron bearer auth & atomic reminder dispatcher', () => {
 	it('verifies CRON_SECRET timing-safely without throwing on unequal lengths', () => {
@@ -201,5 +202,163 @@ describe('cron bearer auth & atomic reminder dispatcher', () => {
 		expect(insertedLogs).toHaveLength(1);
 		expect(sendPush).toHaveBeenCalledTimes(1);
 		expect(sendEmail).toHaveBeenCalledTimes(1);
+	});
+
+	it('resolves user email via ObjectId fallback and still delivers email when Web Push fails', async () => {
+		const userObjectId = new ObjectId();
+		const userId = userObjectId.toHexString();
+		const now = new Date('2026-12-18T11:00:00.000Z');
+		const reminders: Array<Record<string, unknown>> = [
+			{
+				_id: 'rem-oid',
+				userId,
+				taskId: 'task-oid',
+				triggerAt: new Date('2026-12-18T10:59:00.000Z'),
+				offsetMinutes: 0,
+				channels: { webPush: true, email: true },
+				status: 'pending',
+				webPushState: 'pending',
+				emailState: 'pending',
+				processingAt: null,
+				attemptCount: 0,
+				sentAt: null,
+				lastError: null,
+				deletedAt: null,
+				createdAt: now,
+				updatedAt: now
+			}
+		];
+		const tasks: Array<Record<string, unknown>> = [
+			{
+				_id: 'task-oid',
+				userId,
+				title: 'Closed-tab email fallback',
+				description: 'Send email even if push has no active devices or fails',
+				priority: 'high',
+				status: 'not_started',
+				deadlineAt: new Date('2026-12-18T11:00:00.000Z'),
+				deletedAt: null
+			}
+		];
+		const users: Array<Record<string, unknown>> = [
+			{ _id: userObjectId, email: 'fallback@gmail.com' }
+		];
+		const logs: Array<Record<string, unknown>> = [];
+
+		function matchesFilter(doc: Record<string, unknown>, filter: Record<string, unknown>): boolean {
+			if ('$or' in filter && Array.isArray(filter.$or)) {
+				return filter.$or.some((branch) => matchesFilter(doc, branch as Record<string, unknown>));
+			}
+			for (const [k, v] of Object.entries(filter)) {
+				const actual = doc[k];
+				if (actual instanceof ObjectId && v instanceof ObjectId) {
+					if (!actual.equals(v)) return false;
+					continue;
+				}
+				if (v && typeof v === 'object' && !(v instanceof Date) && !(v instanceof ObjectId)) {
+					const op = v as Record<string, unknown>;
+					if ('$lte' in op && op.$lte instanceof Date) {
+						if (!(actual instanceof Date) || actual.getTime() > op.$lte.getTime()) return false;
+					}
+					if ('$lt' in op && op.$lt instanceof Date) {
+						if (!(actual instanceof Date) || actual.getTime() >= op.$lt.getTime()) return false;
+					}
+					if ('$ne' in op && actual === op.$ne) return false;
+				} else if (actual !== v) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		const fakeDb = {
+			collection(name: string) {
+				const arr =
+					name === 'task_reminders'
+						? reminders
+						: name === 'tasks'
+							? tasks
+							: name === 'user'
+								? users
+								: name === 'notification_logs'
+									? logs
+									: [];
+				return {
+					findOne: (filter: Record<string, unknown>) =>
+						Promise.resolve(arr.find((r) => matchesFilter(r, filter)) ?? null),
+					updateOne: (
+						filter: Record<string, unknown>,
+						update: { $set?: Record<string, unknown> }
+					) => {
+						const target = arr.find((r) => matchesFilter(r, filter));
+						if (target && update.$set) Object.assign(target, update.$set);
+						return Promise.resolve({ modifiedCount: target ? 1 : 0 });
+					},
+					updateMany: () => Promise.resolve({ modifiedCount: 0 }),
+					findOneAndUpdate: (
+						filter: Record<string, unknown>,
+						update: {
+							$set?: Record<string, unknown>;
+							$setOnInsert?: Record<string, unknown>;
+							$inc?: Record<string, number>;
+						},
+						opts?: { upsert?: boolean }
+					) => {
+						let target = arr.find((r) => matchesFilter(r, filter));
+						if (!target && opts?.upsert) {
+							target = { ...(update.$setOnInsert ?? {}), ...(update.$set ?? {}) };
+							arr.push(target);
+							return Promise.resolve({ ...target });
+						}
+						if (!target) return Promise.resolve(null);
+						if (update.$set) Object.assign(target, update.$set);
+						if (update.$inc) {
+							for (const [k, n] of Object.entries(update.$inc)) {
+								target[k] = (Number(target[k] ?? 0) || 0) + n;
+							}
+						}
+						return Promise.resolve({ ...target });
+					}
+				};
+			}
+		} as unknown as Db;
+
+		const sendPush = vi.fn().mockResolvedValue({
+			attempted: 1,
+			delivered: 0,
+			failed: 1,
+			pruned: 0,
+			error: 'HTTP 403: Device push blocked'
+		});
+		const sendEmail = vi.fn().mockResolvedValue({ ok: true, messageId: 'oid-email-1' });
+
+		await dispatchDueReminders({ now }, { db: fakeDb, sendPush, sendEmail });
+		expect(sendEmail).toHaveBeenCalledWith(
+			expect.objectContaining({ toEmail: 'fallback@gmail.com' })
+		);
+		expect(reminders[0]?.emailState).toBe('sent');
+		expect(reminders[0]?.webPushState).toBe('failed');
+		expect(logs[0]?.emailStatus).toBe('sent');
+	});
+
+	it('returns 0 cleanly from scheduleReminderWakeups when QSTASH_TOKEN is not configured', async () => {
+		const fetchSpy = vi.fn();
+		const scheduled = await scheduleReminderWakeups(
+			[
+				{
+					id: 'r-future',
+					triggerAt: new Date(Date.now() + 120_000).toISOString(),
+					offsetMinutes: 0,
+					channels: { webPush: true, email: true },
+					status: 'pending',
+					webPushState: 'pending',
+					emailState: 'pending',
+					sentAt: null
+				}
+			],
+			fetchSpy as typeof fetch
+		);
+		expect(scheduled).toBe(0);
+		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 });

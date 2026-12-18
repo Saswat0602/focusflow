@@ -1,4 +1,4 @@
-import type { Db } from 'mongodb';
+import { ObjectId, type Db } from 'mongodb';
 import { getDb } from '#lib/server/db/client.ts';
 import { ensureIndexes } from '#lib/server/db/indexes.ts';
 import type { TaskDocument, TaskReminderDocument } from '#lib/server/tasks/task-repository.ts';
@@ -139,9 +139,13 @@ async function resolveUserRecipientAndTimezone(
 		return { timezone, recipientEmail: prefs.notificationEmail };
 	}
 
+	const userFilters: Array<Record<string, unknown>> = [{ id: userId }, { _id: userId }];
+	if (ObjectId.isValid(userId)) {
+		userFilters.push({ _id: new ObjectId(userId) });
+	}
 	const userDoc = await db
-		.collection<{ _id?: string; id?: string; email?: string }>('user')
-		.findOne({ $or: [{ id: userId }, { _id: userId }] });
+		.collection<{ _id?: unknown; id?: string; email?: string }>('user')
+		.findOne({ $or: userFilters });
 	return { timezone, recipientEmail: userDoc?.email ?? null };
 }
 
@@ -225,55 +229,60 @@ export async function dispatchDueReminders(
 		let pushDeliveredCount = 0;
 		const errors: string[] = [];
 
-		// 1. Web Push dispatch (skipped if already delivered or disabled)
-		if (
+		const shouldSendPush =
 			claimed.channels.webPush &&
-			(claimed.webPushState === 'pending' || claimed.webPushState === 'failed')
-		) {
-			const pushRes = await sendPushFn(claimed.userId, {
-				title: task.title,
-				body: task.description || 'Scheduled FocusFlow reminder',
-				taskId: task._id,
-				url: `/today?task=${encodeURIComponent(task._id)}`,
-				tag: `task-${task._id}`
-			});
-			pushDeliveredCount = pushRes.delivered;
-			if (pushRes.delivered > 0) {
+			(claimed.webPushState === 'pending' || claimed.webPushState === 'failed');
+		const shouldSendEmail =
+			claimed.channels.email &&
+			(claimed.emailState === 'pending' || claimed.emailState === 'failed');
+
+		// Dispatch Web Push and Email concurrently so a slow/failing push never blocks email delivery
+		const [pushOutcome, emailOutcome] = await Promise.all([
+			shouldSendPush
+				? sendPushFn(claimed.userId, {
+						title: task.title,
+						body: task.description || 'Scheduled FocusFlow reminder',
+						taskId: task._id,
+						url: `/today?task=${encodeURIComponent(task._id)}`,
+						tag: `task-${task._id}`
+					})
+				: Promise.resolve(null),
+			shouldSendEmail && recipientEmail
+				? sendEmailFn({
+						toEmail: recipientEmail,
+						taskId: task._id,
+						taskTitle: task.title,
+						taskDescription: task.description,
+						priority: task.priority,
+						status: task.status,
+						deadlineAt: task.deadlineAt,
+						timezone
+					})
+				: Promise.resolve(null)
+		]);
+
+		if (shouldSendPush && pushOutcome) {
+			pushDeliveredCount = pushOutcome.delivered;
+			if (pushOutcome.delivered > 0) {
 				nextWebPushState = 'sent';
-			} else if (pushRes.attempted === 0 && !pushRes.error) {
+			} else if (pushOutcome.attempted === 0 && !pushOutcome.error) {
 				nextWebPushState = 'skipped';
 			} else {
 				nextWebPushState = 'failed';
-				if (pushRes.error) errors.push(`Push: ${pushRes.error}`);
+				if (pushOutcome.error) errors.push(`Push: ${pushOutcome.error}`);
 			}
 		} else if (!claimed.channels.webPush) {
 			nextWebPushState = 'skipped';
 		}
 
-		// 2. Gmail SMTP Email dispatch (independent from Web Push so retries never double-push)
-		if (
-			claimed.channels.email &&
-			(claimed.emailState === 'pending' || claimed.emailState === 'failed')
-		) {
-			if (!recipientEmail) {
+		if (shouldSendEmail) {
+			if (!recipientEmail || !emailOutcome) {
 				nextEmailState = 'skipped';
+			} else if (emailOutcome.ok) {
+				nextEmailState = 'sent';
 			} else {
-				const emailRes = await sendEmailFn({
-					toEmail: recipientEmail,
-					taskId: task._id,
-					taskTitle: task.title,
-					taskDescription: task.description,
-					priority: task.priority,
-					status: task.status,
-					deadlineAt: task.deadlineAt,
-					timezone
-				});
-				if (emailRes.ok) {
-					nextEmailState = 'sent';
-				} else {
-					nextEmailState = 'failed';
-					errors.push(`Email: ${emailRes.error}`);
-				}
+				nextEmailState = 'failed';
+				errors.push(`Email: ${emailOutcome.error}`);
 			}
 		} else if (!claimed.channels.email) {
 			nextEmailState = 'skipped';
@@ -379,12 +388,27 @@ export async function dispatchTestAlert(
 	const sendEmailFn = deps.sendEmail ?? sendTaskReminderEmail;
 
 	const errors: string[] = [];
-	const pushRes = await sendPushFn(userId, {
-		title: 'FocusFlow Test Alert',
-		body: 'Your Web Push notifications and sound chime are active.',
-		url: '/notifications',
-		tag: 'focusflow-test-alert'
-	});
+	const [pushRes, emailRes] = await Promise.all([
+		sendPushFn(userId, {
+			title: 'FocusFlow Test Alert',
+			body: 'Your Web Push notifications and sound chime are active.',
+			url: '/notifications',
+			tag: 'focusflow-test-alert'
+		}),
+		recipientEmail
+			? sendEmailFn({
+					toEmail: recipientEmail,
+					taskId: 'test-alert',
+					taskTitle: 'FocusFlow Test Notification',
+					taskDescription:
+						'This test verified live Web Push, Gmail SMTP delivery, and real-time in-app alerts without adding any task to your schedule.',
+					priority: 'high',
+					status: 'in_progress',
+					deadlineAt: null,
+					timezone
+				})
+			: Promise.resolve(null)
+	]);
 
 	let webPushStatus: NotificationLogDocument['webPushStatus'] = 'skipped';
 	if (pushRes.delivered > 0) {
@@ -395,18 +419,7 @@ export async function dispatchTestAlert(
 	}
 
 	let emailStatus: NotificationLogDocument['emailStatus'] = 'skipped';
-	if (recipientEmail) {
-		const emailRes = await sendEmailFn({
-			toEmail: recipientEmail,
-			taskId: 'test-alert',
-			taskTitle: 'FocusFlow Test Notification',
-			taskDescription:
-				'This test verified live Web Push, Gmail SMTP delivery, and real-time in-app alerts without adding any task to your schedule.',
-			priority: 'high',
-			status: 'in_progress',
-			deadlineAt: null,
-			timezone
-		});
+	if (emailRes) {
 		if (emailRes.ok) {
 			emailStatus = 'sent';
 		} else {

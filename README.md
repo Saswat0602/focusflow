@@ -75,7 +75,9 @@ In **Google Cloud Console → APIs & Services → Credentials → OAuth 2.0 Clie
 - Push this repository and import the project into **Vercel** (`@sveltejs/adapter-vercel` with Node 24.x runtime is already configured).
 - Add all environment variables from `.env.example` in **Vercel Project Settings → Environment Variables** (omit `GOOGLE_REDIRECT_URI` on Vercel unless overriding the default `/api/auth/callback/google` path).
 - Set `BETTER_AUTH_URL` to your canonical `https://<your-vercel-domain>` URL (without a trailing slash).
-- [vercel.json](vercel.json) configures Vercel Cron on `GET /api/cron/reminders` (`0 8 * * *`, compatible with Vercel Hobby plans; Vercel Pro plans may use `* * * * *`), secured via `Authorization: Bearer <CRON_SECRET>`. While an app tab is open, FocusFlow also dispatches due reminders automatically.
+- [vercel.json](vercel.json) configures Vercel Cron on `GET /api/cron/reminders` (`0 8 * * *` on Hobby). For minute-accurate **closed-tab / closed-browser** Web Push & Email delivery on Vercel Hobby, set either:
+  1. `QSTASH_TOKEN` (free Upstash QStash exact-second webhook scheduling per reminder), **or**
+  2. A free 1-minute monitor (e.g., `cron-job.org` or `.github/workflows/reminder-cron.yml`) calling `GET https://<your-vercel-domain>/api/cron/reminders` with `Authorization: Bearer <CRON_SECRET>`. While an app tab is open, FocusFlow also dispatches due reminders automatically.
 
 ---
 
