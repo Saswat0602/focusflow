@@ -307,11 +307,15 @@
 									: 'bg-amber-500'}"
 						></span>
 						<span>
-							{notifications.pushStatus === 'granted'
+							{notifications.pushStatus === 'granted' &&
+							notifications.devices.length > 0 &&
+							notifications.currentDeviceSynced
 								? 'Web Push Active'
-								: notifications.pushStatus === 'denied'
-									? 'Push Blocked'
-									: 'Enable Push'}
+								: notifications.pushStatus === 'granted'
+									? 'Sync Device Push'
+									: notifications.pushStatus === 'denied'
+										? 'Push Blocked'
+										: 'Enable Push'}
 						</span>
 					</span>
 					<div class="relative">

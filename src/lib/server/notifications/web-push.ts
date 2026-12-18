@@ -81,7 +81,7 @@ export async function sendWebPushToUser(
 					keys: sub.keys
 				},
 				body,
-				{ TTL: 3600 }
+				{ TTL: 3600, urgency: 'high' }
 			);
 		});
 
@@ -107,7 +107,14 @@ export async function sendWebPushToUser(
 					await prunePushEndpoint(sub.endpoint, deps.db);
 				} else {
 					failed += 1;
-					lastError = err instanceof Error ? err.message : 'Web push dispatch failed';
+					const bodyDetail =
+						typeof err === 'object' && err !== null && 'body' in err && typeof err.body === 'string'
+							? err.body.trim().slice(0, 140)
+							: '';
+					const baseMsg = err instanceof Error ? err.message : 'Web push dispatch failed';
+					lastError = statusCode
+						? `HTTP ${statusCode}: ${bodyDetail || baseMsg}`
+						: bodyDetail || baseMsg;
 					await markPushFailure(sub.endpoint, deps.db);
 				}
 			}

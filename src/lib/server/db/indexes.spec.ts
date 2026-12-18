@@ -33,12 +33,13 @@ describe('MongoDB collection indexes', () => {
 		expect(logReminder?.options.unique).toBe(true);
 	});
 
-	it('creates every declared index when ensureIndexes is invoked', async () => {
+	it('creates every declared index once per Db handle without repeating on subsequent calls', async () => {
 		const createIndex = vi.fn().mockResolvedValue('ok');
 		const fakeDb = {
 			collection: vi.fn().mockReturnValue({ createIndex })
 		} as unknown as Db;
 
+		await ensureIndexes(fakeDb);
 		await ensureIndexes(fakeDb);
 		expect(createIndex).toHaveBeenCalledTimes(COLLECTION_INDEXES.length);
 	});

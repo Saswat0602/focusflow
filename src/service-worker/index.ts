@@ -105,26 +105,41 @@ self.addEventListener('push', (event) => {
 
 	const title = payload.title || 'FocusFlow Reminder';
 	const body = payload.body || 'Scheduled task reminder';
+	const tag = payload.tag || payload.taskId || `focusflow-reminder-${Date.now()}`;
 	const targetUrl =
 		payload.url || (payload.taskId ? `/today?task=${encodeURIComponent(payload.taskId)}` : '/');
+	const data = {
+		url: targetUrl,
+		taskId: payload.taskId ?? null
+	};
 
 	event.waitUntil(
-		self.registration.showNotification(title, {
-			body,
-			icon: '/icons/icon-192.png',
-			badge: '/icons/icon-192.png',
-			tag: payload.tag || payload.taskId || 'focusflow-reminder',
-			data: {
-				url: targetUrl,
-				taskId: payload.taskId ?? null
-			},
-			actions: payload.taskId
-				? [
-						{ action: 'complete', title: 'Mark Done' },
-						{ action: 'snooze', title: 'Snooze 10m' }
-					]
-				: []
-		} as NotificationOptions)
+		(async () => {
+			try {
+				await self.registration.showNotification(title, {
+					body,
+					icon: '/icons/icon-192.png',
+					badge: '/icons/icon-192.png',
+					tag,
+					renotify: true,
+					data,
+					actions: payload.taskId
+						? [
+								{ action: 'complete', title: 'Mark Done' },
+								{ action: 'snooze', title: 'Snooze 10m' }
+							]
+						: []
+				} as NotificationOptions);
+			} catch {
+				// Fallback for mobile WebViews / iOS Safari if action buttons or badge options are rejected
+				await self.registration.showNotification(title, {
+					body,
+					icon: '/icons/icon-192.png',
+					tag,
+					data
+				});
+			}
+		})()
 	);
 });
 

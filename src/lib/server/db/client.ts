@@ -18,7 +18,7 @@ async function connectWithRetry(uri: string): Promise<MongoClient> {
 	for (let attempt = 1; attempt <= CONNECT_MAX_ATTEMPTS; attempt += 1) {
 		const client = new MongoClient(uri, {
 			maxPoolSize: 10,
-			minPoolSize: 2,
+			minPoolSize: 0,
 			maxIdleTimeMS: 180_000,
 			serverSelectionTimeoutMS: 12_000,
 			connectTimeoutMS: 8_000,

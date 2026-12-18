@@ -171,6 +171,7 @@ export async function listTasks(
 		priority?: TaskPriority;
 		limit?: number;
 		offset?: number;
+		includeTotal?: boolean;
 	} = {},
 	depsOverride?: RepoDeps
 ): Promise<{ tasks: TaskDto[]; total: number }> {
@@ -190,10 +191,17 @@ export async function listTasks(
 
 	const limit = Math.min(500, Math.max(1, options.limit ?? 200));
 	const offset = Math.max(0, options.offset ?? 0);
+	const includeTotal = options.includeTotal ?? true;
 
+	const docsPromise = tasksCol
+		.find(filter)
+		.sort({ updatedAt: -1, _id: 1 })
+		.skip(offset)
+		.limit(limit)
+		.toArray();
 	const [docs, total] = await Promise.all([
-		tasksCol.find(filter).sort({ updatedAt: -1, _id: 1 }).skip(offset).limit(limit).toArray(),
-		tasksCol.countDocuments(filter)
+		docsPromise,
+		includeTotal ? tasksCol.countDocuments(filter) : Promise.resolve(-1)
 	]);
 
 	if (docs.length === 0) {

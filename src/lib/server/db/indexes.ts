@@ -94,34 +94,46 @@ export const COLLECTION_INDEXES: readonly CollectionIndexSpec[] = [
 	}
 ];
 
-let ensurePromise: Promise<void> | null = null;
+const ensuredDbPromises = new WeakMap<Db, Promise<void>>();
+
+declare global {
+	var __focusflowIndexesPromise: Promise<void> | undefined;
+}
+
+async function createAllIndexes(db: Db): Promise<void> {
+	await Promise.all(
+		COLLECTION_INDEXES.map(({ collection, key, options }) =>
+			db.collection(collection).createIndex(key, options)
+		)
+	);
+}
 
 /**
- * Ensures all FocusFlow MongoDB indexes exist idempotently once per server instance.
+ * Ensures all FocusFlow MongoDB indexes exist idempotently once per database handle.
  */
 export async function ensureIndexes(dbOverride?: Db): Promise<void> {
 	if (dbOverride) {
-		await Promise.all(
-			COLLECTION_INDEXES.map(({ collection, key, options }) =>
-				dbOverride.collection(collection).createIndex(key, options)
-			)
-		);
+		let pending = ensuredDbPromises.get(dbOverride);
+		if (!pending) {
+			pending = createAllIndexes(dbOverride).catch((err: unknown) => {
+				ensuredDbPromises.delete(dbOverride);
+				throw err;
+			});
+			ensuredDbPromises.set(dbOverride, pending);
+		}
+		await pending;
 		return;
 	}
 
-	if (!ensurePromise) {
-		ensurePromise = (async () => {
+	if (!globalThis.__focusflowIndexesPromise) {
+		globalThis.__focusflowIndexesPromise = (async () => {
 			const db = await getDb();
-			await Promise.all(
-				COLLECTION_INDEXES.map(({ collection, key, options }) =>
-					db.collection(collection).createIndex(key, options)
-				)
-			);
+			await ensureIndexes(db);
 		})().catch((err: unknown) => {
-			ensurePromise = null;
+			globalThis.__focusflowIndexesPromise = undefined;
 			throw err;
 		});
 	}
 
-	await ensurePromise;
+	await globalThis.__focusflowIndexesPromise;
 }

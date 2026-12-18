@@ -1,6 +1,7 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { playChime } from '#lib/client/chime.ts';
 import {
+	clearSyncedPushEndpointMarker,
 	getPushPermissionStatus,
 	isIosNeedsInstall,
 	subscribeCurrentDevice,
@@ -20,6 +21,8 @@ export class NotificationsStore {
 	logs = $state<NotificationLogDto[]>([]);
 	unreadCount = $state(0);
 	pushStatus = $state<PushPermissionStatus>('default');
+	currentDeviceSynced = $state(false);
+	syncingPush = $state(false);
 	iosNeedsInstall = $state(false);
 	devices = $state<PushDeviceSummary[]>([]);
 	popoverOpen = $state(false);
@@ -76,7 +79,11 @@ export class NotificationsStore {
 		this.streamFailureCount = 0;
 		this.refreshPushStatus();
 		void this.refreshLogs();
-		void this.refreshDevices();
+		void this.refreshDevices().then(() => {
+			if (!this.stopped && this.pushStatus === 'granted') {
+				void this.syncGrantedDevice(this.devices.length === 0);
+			}
+		});
 		this.connectStream();
 
 		if (!this.visibilityListener && typeof document !== 'undefined') {
@@ -184,25 +191,47 @@ export class NotificationsStore {
 		await run;
 	}
 
+	async syncGrantedDevice(forceSync = false): Promise<void> {
+		if (this.stopped || this.pushStatus !== 'granted' || this.syncingPush) return;
+		this.syncingPush = true;
+		try {
+			const res = await subscribeCurrentDevice({ interactive: false, forceSync });
+			if (res.ok) {
+				this.currentDeviceSynced = true;
+				if (forceSync || this.devices.length === 0) {
+					await this.refreshDevices();
+				}
+			} else {
+				this.currentDeviceSynced = false;
+			}
+		} finally {
+			this.syncingPush = false;
+		}
+	}
+
 	async enablePush(): Promise<void> {
 		if (this.enablePushInFlight) {
 			await this.enablePushInFlight;
 			return;
 		}
 		const run = (async () => {
+			this.syncingPush = true;
 			try {
-				const res = await subscribeCurrentDevice();
+				const res = await subscribeCurrentDevice({ interactive: true, forceSync: true });
 				this.refreshPushStatus();
 				if (res.ok) {
+					this.currentDeviceSynced = true;
 					await this.refreshDevices();
 					this.tasks.pushToast({
 						kind: 'info',
 						message: `Web Push enabled for ${res.deviceLabel}`
 					});
 				} else {
+					this.currentDeviceSynced = false;
 					this.tasks.pushToast({ kind: 'error', message: res.error });
 				}
 			} finally {
+				this.syncingPush = false;
 				this.enablePushInFlight = null;
 			}
 		})();
@@ -217,7 +246,11 @@ export class NotificationsStore {
 			body: JSON.stringify({ id })
 		});
 		if (res.ok) {
+			clearSyncedPushEndpointMarker();
 			this.devices = this.devices.filter((d) => d.id !== id);
+			if (this.devices.length === 0) {
+				this.currentDeviceSynced = false;
+			}
 		}
 	}
 
@@ -340,7 +373,10 @@ export class NotificationsStore {
 		this.testStarting = true;
 
 		try {
-			if (this.pushStatus === 'default') {
+			if (
+				this.pushStatus === 'default' ||
+				(this.pushStatus === 'granted' && (!this.currentDeviceSynced || this.devices.length === 0))
+			) {
 				await this.enablePush();
 			}
 		} finally {

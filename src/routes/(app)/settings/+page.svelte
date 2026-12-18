@@ -365,13 +365,20 @@
 		description="Install FocusFlow as a native app and manage browser push alerts."
 	>
 		{#snippet action()}
-			{#if notifications.pushStatus !== 'granted'}
+			{#if notifications.pushStatus !== 'granted' || !notifications.currentDeviceSynced || notifications.devices.length === 0}
 				<button
 					type="button"
+					disabled={notifications.syncingPush ||
+						notifications.pushStatus === 'denied' ||
+						notifications.pushStatus === 'unsupported'}
 					onclick={() => notifications.enablePush()}
-					class="rounded-lg bg-indigo-600 px-3 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-indigo-500"
+					class="rounded-lg bg-indigo-600 px-3 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
 				>
-					Enable Push Here
+					{notifications.syncingPush
+						? 'Syncing...'
+						: notifications.pushStatus === 'granted'
+							? 'Sync This Device'
+							: 'Enable Push Here'}
 				</button>
 			{/if}
 		{/snippet}

@@ -110,10 +110,16 @@
 					<span class="text-[12.5px]" style="color: var(--text-secondary);">
 						{#if notifications.iosNeedsInstall}
 							Install to Home Screen on iOS to enable
-						{:else if notifications.pushStatus === 'granted'}
+						{:else if notifications.pushStatus === 'granted' && notifications.devices.length > 0 && notifications.currentDeviceSynced}
 							Active on {notifications.devices.length} device{notifications.devices.length === 1
 								? ''
 								: 's'}
+						{:else if notifications.pushStatus === 'granted'}
+							{notifications.syncingPush
+								? 'Syncing this device...'
+								: notifications.devices.length === 0
+									? 'Permission granted · Tap Sync Device to register'
+									: 'This device may need push sync'}
 						{:else if notifications.pushStatus === 'denied'}
 							Blocked in browser permissions
 						{:else if notifications.pushStatus === 'unsupported'}
@@ -125,15 +131,22 @@
 				</div>
 			</div>
 
-			{#if notifications.pushStatus !== 'granted'}
+			{#if notifications.pushStatus !== 'granted' || !notifications.currentDeviceSynced || notifications.devices.length === 0}
 				<button
 					type="button"
-					disabled={notifications.pushStatus === 'denied' ||
+					disabled={notifications.syncingPush ||
+						notifications.pushStatus === 'denied' ||
 						notifications.pushStatus === 'unsupported'}
 					onclick={handleEnablePush}
 					class="self-start rounded-lg bg-indigo-600 px-3 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50 sm:self-center"
 				>
-					{notifications.pushStatus === 'denied' ? 'Blocked' : 'Enable Push'}
+					{notifications.syncingPush
+						? 'Syncing...'
+						: notifications.pushStatus === 'denied'
+							? 'Blocked'
+							: notifications.pushStatus === 'granted'
+								? 'Sync Device'
+								: 'Enable Push'}
 				</button>
 			{/if}
 		</div>

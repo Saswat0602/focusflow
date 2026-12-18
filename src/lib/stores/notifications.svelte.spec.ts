@@ -227,4 +227,25 @@ describe('NotificationsStore safeguards', () => {
 
 		expect(logsCalls).toBe(1);
 	});
+
+	it('syncs an unsynced granted device before dispatching Test 5s Alert', async () => {
+		const { notifications } = buildStores();
+		notifications.pushStatus = 'granted';
+		notifications.currentDeviceSynced = false;
+
+		const enableSpy = vi.spyOn(notifications, 'enablePush').mockImplementation(() => {
+			notifications.currentDeviceSynced = true;
+			return Promise.resolve();
+		});
+		vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+			new Response(JSON.stringify({ ok: true }), {
+				status: 200,
+				headers: { 'Content-Type': 'application/json' }
+			})
+		);
+
+		await notifications.triggerTest5sAlert();
+		expect(enableSpy).toHaveBeenCalledTimes(1);
+		notifications.stop();
+	});
 });
